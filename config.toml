@@ -1,0 +1,84 @@
+# WORLDLINE configuration. Secrets never go here: they live in .env / GitHub Secrets.
+
+[brand]
+name = "WORLDLINE"
+handle = "@worldline.daily"
+tagline = "The world, in one sentence."
+timezone = "Europe/London"
+
+[model]
+# Passed to `claude -p --model`. "sonnet" is Claude Code's alias for the latest Sonnet.
+# Runs on your Claude subscription login; there is no API-key path.
+name = "sonnet"
+
+[hosting]
+# GitHub Pages serves the post image publicly so Instagram can download it.
+# The repo must be public. Secrets live in GitHub Secrets, never in the repo.
+repo = "mjrmohr-cyber/worldline"
+branch = "gh-pages"
+base_url = "https://mjrmohr-cyber.github.io/worldline"
+folder = "posts"
+
+[pick]
+window_hours = 24
+min_outlets = 2
+# How similar two headlines must be (0-1, TF-IDF cosine, average linkage) to count as one event.
+cluster_threshold = 0.22
+# A candidate counts as "already posted" if it is this similar to a story published in the last N days.
+dedupe_similarity = 0.45
+dedupe_days = 7
+# How many multi-outlet stories the significance check rates each day.
+max_candidates = 10
+# Only stories rated at least this (1-5) are ever posted. 4 = significant international story.
+# Individual crime/court cases are tried last, and also need this rating.
+min_significance = 4
+# Stop after this many stories fail the fact checks (each failure costs ~4 messages).
+max_attempts = 3
+
+# Feeds tested 2026-12-21. Each entry: short name (used in "Sources:"), full name, url.
+[[feeds]]
+short = "BBC"
+name = "BBC News – World"
+url = "https://feeds.bbci.co.uk/news/world/rss.xml"
+
+[[feeds]]
+short = "Guardian"
+name = "The Guardian – World"
+url = "https://www.theguardian.com/world/rss"
+
+[[feeds]]
+short = "NPR"
+name = "NPR – World"
+url = "https://feeds.npr.org/1004/rss.xml"
+
+[[feeds]]
+short = "Al Jazeera"
+name = "Al Jazeera English"
+url = "https://www.aljazeera.com/xml/rss/all.xml"
+
+[[feeds]]
+short = "DW"
+name = "DW English"
+url = "https://rss.dw.com/rdf/rss-en-all"
+
+[[feeds]]
+short = "France 24"
+name = "France 24 English"
+url = "https://www.france24.com/en/rss"
+
+[accents]
+World = "#C8352B"
+Politics = "#C8352B"
+Conflict = "#8E2B2B"
+Economy = "#B7862A"
+Climate = "#2F7D4F"
+Science = "#2B59C3"
+Tech = "#4B4FD1"
+Health = "#1E8A8A"
+Culture = "#8A3FA8"
+Sport = "#D2691E"
+
+[instagram]
+graph_host = "https://graph.instagram.com"
+# Latest version in Meta's Graph API changelog (v27.0, released 4 Nov 2026), checked 21 Dec 2026.
+api_version = "v27.0"

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: "Instrument Serif"; src: url("{{ fonts }}/InstrumentSerif-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; }
+  @font-face { font-family: "Instrument Serif"; src: url("{{ fonts }}/InstrumentSerif-Italic.ttf") format("truetype"); font-weight: 400; font-style: italic; }
+  @font-face { font-family: "Inter"; src: url("{{ fonts }}/Inter-Variable.ttf") format("truetype"); font-weight: 100 900; font-style: normal; }
+
+  :root {
+    --ink: #141414;
+    --paper: #F3EFE6;
+    --muted: #6B665C;
+    --accent: {{ accent }};
+    --margin: 80px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    width: 1080px; height: 1350px; position: relative; overflow: hidden;
+    background: var(--paper); color: var(--ink);
+    -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
+    font-kerning: normal;
+  }
+  .grain {
+    position: absolute; inset: 0; opacity: .05; pointer-events: none; z-index: 5;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='540' height='540'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    background-size: 540px 540px;
+  }
+  .label {
+    font-family: "Inter", sans-serif; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .16em; font-size: 18px; line-height: 1; white-space: nowrap;
+    font-feature-settings: "tnum" 1, "case" 1;
+  }
+  /* Letter-spacing adds trailing space after the last glyph; pull right-aligned labels back to the margin. */
+  .right { margin-right: -.16em; }
+
+  .masthead {
+    position: absolute; left: var(--margin); right: var(--margin); top: 82px;
+    display: flex; justify-content: space-between; align-items: baseline;
+  }
+  .brand {
+    font-family: "Inter", sans-serif; font-weight: 700; font-size: 26px; line-height: 1;
+    letter-spacing: .32em; text-transform: uppercase;
+  }
+  .rule-thick { position: absolute; left: var(--margin); right: var(--margin); top: 130px; height: 2px; background: var(--ink); }
+  .rule-thin  { position: absolute; left: var(--margin); right: var(--margin); top: 136px; height: 1px; background: var(--ink); }
+  .dateline {
+    position: absolute; left: var(--margin); right: var(--margin); top: 162px;
+    display: flex; justify-content: space-between; align-items: baseline;
+  }
+  .category { color: var(--accent); }
+
+  .textbox {
+    position: absolute; left: 80px; top: {{ box_top }}px; width: 920px; height: {{ box_height }}px;
+  }
+  .marks { position: absolute; inset: 0; z-index: 0; }
+  .mark {
+    position: absolute; background: var(--accent); opacity: .35; border-radius: 7px;
+  }
+  .sentence {
+    position: relative; z-index: 1; margin: 0;
+    font-family: "Instrument Serif", serif; font-weight: 400; font-style: normal;
+    font-size: 96px; line-height: 1.06; letter-spacing: -0.01em;
+    font-feature-settings: "kern" 1, "liga" 1, "onum" 0;
+    hyphens: manual; overflow-wrap: normal; word-break: normal;
+  }
+  /* Keep the highlighter swipe on one line: one stroke of the pen. */
+  .hl { white-space: nowrap; }
+  /* Never break a hyphenated word at its hyphen. */
+  .nb { white-space: nowrap; }
+
+  .rule-foot { position: absolute; left: var(--margin); right: var(--margin); top: 1196px; height: 1px; background: var(--ink); }
+  .footer {
+    position: absolute; left: var(--margin); right: var(--margin); top: 1222px;
+    display: flex; justify-content: space-between; align-items: baseline; gap: 32px;
+  }
+  .sources { color: var(--muted); white-space: normal; line-height: 1.55; }
+  .tagline {
+    font-family: "Instrument Serif", serif; font-style: italic; font-size: 24px; line-height: 1;
+    white-space: nowrap; flex: none;
+  }
+</style>
+</head>
+<body>
+  <div class="grain"></div>
+
+  <header class="masthead">
+    <div class="brand">{{ brand }}</div>
+    <div class="label right">{{ date_label }}</div>
+  </header>
+  <div class="rule-thick"></div>
+  <div class="rule-thin"></div>
+  <div class="dateline">
+    <div class="label">No. {{ number }}</div>
+    <div class="label right category">{{ category }}</div>
+  </div>
+
+  <main class="textbox" id="box">
+    <div class="marks" id="marks"></div>
+    <p class="sentence" id="sentence">{{ sentence_html }}</p>
+  </main>
+
+  <div class="rule-foot"></div>
+  <footer class="footer">
+    <div class="label sources">Sources: {{ sources }}</div>
+    <div class="tagline">{{ tagline }}</div>
+  </footer>
+
+<script>
+window.layout = async function (opts) {
+  await document.fonts.ready;
+  const box = document.getElementById('box');
+  const el = document.getElementById('sentence');
+  const W = box.clientWidth, H = box.clientHeight;
+  let chosen = null;
+  const hlEl = el.querySelector('.hl');
+  // Width of the narrowest line other than the last one.
+  function shortestInnerLine(node) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const rows = new Map();
+    for (const r of range.getClientRects()) {
+      if (r.width < 1) continue;
+      const key = Math.round(r.top / 4);
+      const row = rows.get(key) || { left: Infinity, right: -Infinity };
+      row.left = Math.min(row.left, r.left); row.right = Math.max(row.right, r.right);
+      rows.set(key, row);
+    }
+    const widths = [...rows.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => r.right - r.left);
+    widths.pop();
+    return widths.length ? Math.min(...widths) : Infinity;
+  }
+
+  for (let size = opts.max; size >= opts.min; size -= opts.step) {
+    el.style.fontSize = size + 'px';
+    // Keep the highlight on one line when it fits the measure; otherwise let it wrap.
+    if (hlEl) {
+      hlEl.style.whiteSpace = 'nowrap';
+      // Let it wrap if it's wider than the measure, or if keeping it whole strands a short line
+      // (e.g. a lone "say" above the highlight).
+      if (el.scrollWidth > W + 0.5 || shortestInnerLine(el) < 0.45 * W) hlEl.style.whiteSpace = 'normal';
+    }
+    const lh = size * 1.06;
+    const h = el.getBoundingClientRect().height;
+    const lines = Math.round(h / lh);
+    const fits = lines <= opts.maxLines && h <= H + 0.5 && el.scrollWidth <= W + 0.5;
+    if (fits) { chosen = { size, lines, height: h }; break; }
+  }
+  if (!chosen) {
+    el.style.fontSize = opts.min + 'px';
+    if (hlEl) hlEl.style.whiteSpace = 'normal';
+    const h = el.getBoundingClientRect().height;
+    return { fits: false, size: opts.min, lines: Math.round(h / (opts.min * 1.06)), height: h };
+  }
+  // Vertical placement inside the text box.
+  if (opts.valign === 'center') {
+    // Optical centre: a little above the geometric middle of the text box.
+    el.style.marginTop = Math.round((H - chosen.height) * 0.42) + 'px';
+  } else if (opts.valign === 'bottom') {
+    el.style.marginTop = Math.round(H - chosen.height) + 'px';
+  }
+
+  // Highlighter swipe: one mark per line fragment of the highlight, behind the text.
+  const hl = el.querySelector('.hl');
+  const marks = document.getElementById('marks');
+  marks.innerHTML = '';
+  if (hl) {
+    const fs = chosen.size, lh = fs * 1.06;
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = `400 ${fs}px "Instrument Serif"`;
+    const m = ctx.measureText('Hxg');
+    const asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent;
+    const b = box.getBoundingClientRect();
+    for (const r of hl.getClientRects()) {
+      if (r.width < 1) continue;
+      const baseline = r.top + asc * (r.height / (asc + desc));
+      const bottom = baseline + 0.12 * fs;          // a touch below the baseline, like a real pen
+      const height = 0.45 * lh;                      // bottom 45% of the line
+      const div = document.createElement('div');
+      div.className = 'mark';
+      const padX = 0.07 * fs;
+      div.style.left = (r.left - b.left - padX) + 'px';
+      div.style.width = (r.width + 2 * padX) + 'px';
+      div.style.top = (bottom - height - b.top) + 'px';
+      div.style.height = height + 'px';
+      marks.appendChild(div);
+    }
+  }
+  // Footer overflow guard: sources and tagline must not collide.
+  const footer = document.querySelector('.footer');
+  chosen.footerOverflow = footer.scrollWidth > footer.clientWidth + 0.5;
+  chosen.fits = true;
+  return chosen;
+};
+</script>
+</body>
+</html>

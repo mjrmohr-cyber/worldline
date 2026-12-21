@@ -1,0 +1,80 @@
+name: WORLDLINE daily
+
+# 07:30 Europe/London all year. GitHub cron is UTC only, so two schedules run and the
+# "when" step keeps the one that is 07:30 in London today (BST: 06:30 UTC, GMT: 07:30 UTC).
+on:
+  schedule:
+    - cron: "30 6 * * *"
+    - cron: "30 7 * * *"
+  workflow_dispatch:   # manual run from the Actions tab
+
+# Only schedule and manual triggers: never pull requests, so forks can't reach secrets.
+permissions:
+  contents: write      # commit history.json and push the image to the gh-pages branch
+
+concurrency:
+  group: worldline-daily
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Claude Code runs on the Claude subscription via this token (from `claude setup-token`).
+      # No ANTHROPIC_API_KEY anywhere: the app stops if one is set.
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      TZ: Europe/London
+    steps:
+      - name: When (is it 07:30 in London?)
+        id: when
+        run: |
+          offset=$(TZ=Europe/London date +%z)   # +0100 in summer, +0000 in winter
+          sched="${{ github.event.schedule }}"
+          go=false
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then go=true
+          elif [ "$sched" = "30 6 * * *" ] && [ "$offset" = "+0100" ]; then go=true
+          elif [ "$sched" = "30 7 * * *" ] && [ "$offset" = "+0000" ]; then go=true
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          echo "event=${{ github.event_name }} schedule='$sched' london_offset=$offset go=$go"
+
+      - uses: actions/checkout@v4
+        if: steps.when.outputs.go == 'true'
+
+      - uses: actions/setup-python@v5
+        if: steps.when.outputs.go == 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        if: steps.when.outputs.go == 'true'
+        with:
+          node-version: "22"
+
+      - name: Install
+        if: steps.when.outputs.go == 'true'
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+          npm install -g @anthropic-ai/claude-code
+          claude --version
+
+      - name: Preview (never posts)
+        if: steps.when.outputs.go == 'true'
+        id: preview
+        run: python -m worldline preview
+        continue-on-error: true   # exit 2 = no story passed the checks today; still upload logs/output
+
+      - name: Upload preview
+        if: steps.when.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: worldline-${{ github.run_id }}
+          path: output/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      # Publishing (gated on AUTO_PUBLISH=true) and the weekly token refresh are added
+      # in the Instagram step.

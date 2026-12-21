@@ -1,0 +1,67 @@
+"""Significance ordering, crime/court as last resort, label = colour, launch first."""
+from datetime import datetime, timedelta, timezone
+
+from worldline import caption, cli, history, triage
+from worldline.pick import Story
+from worldline.sources import Item
+
+NOW = datetime(2026, 12, 21, 12, tzinfo=timezone.utc)
+
+
+def story(title, outlets, hours=1):
+    return Story([Item(o, title, "", f"https://{o}/{title}", NOW - timedelta(hours=hours)) for o in outlets])
+
+
+def rated(title, sig, kind, outlets=("BBC", "DW")):
+    return triage.Rated(story(title, list(outlets)), sig, kind, "")
+
+
+def test_crime_and_court_cases_are_last_resort():
+    queue, _ = triage.order([
+        rated("Ex-councillor jailed for life", 5, "individual_crime_or_court", ("BBC", "DW", "Guardian", "NPR")),
+        rated("Strikes cut bridge to Crimea", 4, "conflict"),
+        rated("G20 agrees debt relief deal", 5, "economy"),
+    ], min_significance=4)
+    titles = [r.story.items[0].title for r in queue]
+    assert titles == ["G20 agrees debt relief deal", "Strikes cut bridge to Crimea", "Ex-councillor jailed for life"]
+
+
+def test_nothing_big_means_skip_the_day():
+    queue, notes = triage.order([
+        rated("Pop star dies", 2, "culture"),
+        rated("National court case", 3, "individual_crime_or_court"),
+    ], min_significance=4)
+    assert queue == []
+    assert len(notes) == 2 and all("below the bar" in n for n in notes)
+
+
+def test_triage_uses_model_ratings(monkeypatch):
+    s1, s2 = story("Local trial", ["BBC", "DW"]), story("Ceasefire agreed", ["BBC", "DW"])
+    monkeypatch.setattr(triage, "structured_call", lambda *a, **k: {"stories": [
+        {"id": 1, "significance": 3, "kind": "individual_crime_or_court", "reason": ""},
+        {"id": 2, "significance": 5, "kind": "geopolitics", "reason": ""}]})
+    queue, notes = triage.triage([s1, s2], "sonnet", 4)
+    assert [r.story for r in queue] == [s2]
+
+
+def test_label_matches_colour():
+    assert cli.category_label("World", sensitive=True) == "Conflict"
+    assert cli.category_label("Climate", sensitive=True) == "Conflict"
+    assert cli.category_label("Tech", sensitive=False) == "Tech"
+
+
+def test_launch_goes_out_first_and_takes_no_number():
+    data = {"posts": []}
+    assert history.next_publish_kind(data) == "launch"
+    history.record_launch(data, "m0", "https://instagram.com/p/launch")
+    assert history.next_publish_kind(data) == "daily"
+    assert history.next_number(data) == 1        # the launch is No. 000; the first story is No. 001
+    assert history.published(data) == []         # and it never blocks a story as "already posted"
+
+
+def test_launch_caption():
+    c = caption.build_launch(["BBC", "Guardian", "NPR", "Al Jazeera", "DW", "France 24"])
+    assert c.startswith("The world, in one sentence.")
+    assert "Sources: BBC · Guardian · NPR · Al Jazeera · DW · France 24" in c
+    assert len(c) <= caption.MAX_CHARS
+    assert len([w for w in c.split() if w.startswith("#")]) <= 5

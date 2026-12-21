@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: "Instrument Serif"; src: url("{{ fonts }}/InstrumentSerif-Regular.ttf") format("truetype"); }
+  html, body { margin: 0; }
+  body {
+    width: 1080px; height: 1080px; background: #141414; position: relative; overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Instagram crops the avatar to a circle; the ring sits well inside it. */
+  .ring {
+    position: absolute; left: 50%; top: 50%; width: 700px; height: 700px;
+    margin: -350px 0 0 -350px; border: 9px solid #F3EFE6; border-radius: 50%; box-sizing: border-box;
+  }
+  .w {
+    position: absolute; left: 0; right: 0; top: 50%;
+    font-family: "Instrument Serif", serif; font-size: 470px; line-height: 1;
+    color: #F3EFE6; text-align: center;
+  }
+</style>
+</head>
+<body>
+  <div class="ring"></div>
+  <div class="w" id="w">W</div>
+<script>
+  // Optically centre the glyph: centre its ink (cap height), not its line box.
+  document.fonts.ready.then(() => {
+    const w = document.getElementById('w');
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = '470px "Instrument Serif"';
+    const m = ctx.measureText('W');
+    const ink = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+    const lineAsc = m.fontBoundingBoxAscent, lineDesc = m.fontBoundingBoxDescent;
+    // top of box -> baseline distance inside a line-height:1 box (half-leading model)
+    const baseline = (470 - (lineAsc + lineDesc)) / 2 + lineAsc;
+    const inkTop = baseline - m.actualBoundingBoxAscent;
+    w.style.marginTop = (-(inkTop + ink / 2)) + 'px';
+    document.body.dataset.ready = '1';
+  });
+</script>
+</body>
+</html>

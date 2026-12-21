@@ -1,0 +1,43 @@
+[
+  {
+    "name": "01-kerch-bridge",
+    "sentence": "Ukraine says renewed strikes on the Kerch bridge, the crossing that links Russia to occupied Crimea, have halted rail traffic between the two.",
+    "highlight": "halted rail traffic",
+    "category": "Conflict",
+    "number": 1,
+    "sources": ["BBC", "Guardian", "Al Jazeera", "DW", "France 24"]
+  },
+  {
+    "name": "02-ai-chips",
+    "sentence": "The US Senate passes a bill to tighten controls on exports of advanced AI chips, a measure that follows a scandal involving the chipmaker Nvidia.",
+    "highlight": "advanced AI chips",
+    "category": "Tech",
+    "number": 2,
+    "sources": ["Guardian", "France 24"]
+  },
+  {
+    "name": "03-serbia-blasts",
+    "sentence": "EU investigators arrive in Serbia to help establish the cause of deadly blasts at an explosives factory, after the government sought international support for its inquiry.",
+    "highlight": "EU investigators arrive",
+    "category": "World",
+    "sensitive": true,
+    "number": 3,
+    "sources": ["BBC", "Guardian", "DW", "Al Jazeera"]
+  },
+  {
+    "name": "04-long-test",
+    "sentence": "Negotiators from forty-three countries conclude a draft agreement on maritime shipping emissions in Singapore, setting binding decarbonisation targets and a compensation fund for vulnerable coastal communities across Southeast Asia.",
+    "highlight": "decarbonisation commitments",
+    "category": "Climate",
+    "number": 4,
+    "sources": ["BBC", "Guardian", "NPR", "Al Jazeera", "DW", "France 24"]
+  },
+  {
+    "name": "05-short-test",
+    "sentence": "A new probe lands on the Moon and sends back its first images, a key step for the space agency.",
+    "highlight": "lands on the Moon",
+    "category": "Science",
+    "number": 5,
+    "sources": ["BBC", "NPR"]
+  }
+]

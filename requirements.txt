@@ -1,0 +1,10 @@
+feedparser>=6.0
+httpx>=0.28
+jinja2>=3.1
+playwright>=1.66
+pillow>=11
+python-dotenv>=1.0
+truststore>=0.10
+# Windows has no system time-zone database; zoneinfo needs this for Europe/London.
+tzdata>=2025.1
+pytest>=8

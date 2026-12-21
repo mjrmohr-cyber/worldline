@@ -1,0 +1,240 @@
+"""Command line: python -m worldline [preview|publish|run|refresh-token|render|brand-assets]."""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+from datetime import date, datetime, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from . import caption, config, history, pick, render, sources
+from .config import ROOT
+
+log = logging.getLogger("worldline")
+OUTPUT = ROOT / "output"
+
+
+def today(cfg: config.Config) -> date:
+    return datetime.now(ZoneInfo(cfg.brand["timezone"])).date()
+
+
+def accent_for(cfg: config.Config, category: str, sensitive: bool) -> str:
+    return cfg.accents["Conflict"] if sensitive else cfg.accents.get(category, cfg.accents["World"])
+
+
+def category_label(category: str, sensitive: bool) -> str:
+    """The label always matches the colour: sensitive stories use the Conflict colour, so say Conflict."""
+    return "Conflict" if sensitive else category
+
+
+# ------------------------------------------------------------------ preview
+
+def preview(cfg: config.Config, args) -> int:
+    day = today(cfg)
+    out_dir = OUTPUT / day.isoformat()
+    hist = history.load()
+    if history.posted_on(hist, day.isoformat()) and not args.force:
+        log.info("Already published for %s; nothing to do (use --force to preview anyway).", day)
+        return 0
+
+    from .llm import check_auth
+    log.info("Claude Code auth: %s (subscription; no API key)", check_auth())
+    items = sources.gather(cfg)
+    recent = history.recent_published(hist, cfg.pick["dedupe_days"])
+    candidates, notes = pick.pick_candidates(items, cfg.pick, recent)
+    for n in notes:
+        log.info(n)
+    if not candidates:
+        log.warning("NO POST TODAY: no story was reported by %d+ outlets (or all were already posted).",
+                    cfg.pick["min_outlets"])
+        return 2
+
+    from .triage import triage
+    eligible, dropped = triage(candidates, cfg.model, cfg.pick["min_significance"])
+    for n in dropped:
+        log.info(n)
+    if not eligible:
+        log.warning("NO POST TODAY: no story reached significance %d/5. Skipping the day.",
+                    cfg.pick["min_significance"])
+        return 2
+    for k, r in enumerate(eligible, 1):
+        log.info("queue %d: %d/5 %s%s: %s", k, r.significance, r.kind,
+                 " (last resort)" if r.last_resort else "", r.story.items[0].title)
+
+    number = history.next_number(hist)
+
+    def html_for(draft, outlets):
+        return render.post_html(sentence=draft.sentence, highlight=draft.highlight,
+                                category=category_label(draft.category, draft.sensitive),
+                                accent=accent_for(cfg, draft.category, draft.sensitive), number=number, day=day,
+                                sources=outlets, brand=cfg.brand["name"], tagline=cfg.brand["tagline"])
+
+    stories = [r.story for r in eligible[: cfg.pick["max_attempts"]]]
+    with render.Renderer() as renderer:
+        return _preview_candidates(cfg, stories, renderer, html_for, out_dir, day, number)
+
+
+def _preview_candidates(cfg, candidates, renderer, html_for, out_dir, day, number) -> int:
+    from .llm import RefusedError
+    from .verify import verify
+    from .write import outlets_for, write
+
+    reasons = []
+    for story in candidates:
+        log.info("candidate (%d outlets: %s): %s", len(story.outlets), ", ".join(story.outlets), story.items[0].title)
+        try:
+            draft, items_used = write(story, cfg.model)
+            report = None
+            for attempt in (1, 2):
+                problems = list(draft.problems)
+                if not problems:
+                    # Typeset before fact-checking: a sentence that cannot fit is a rewrite, not a skip.
+                    try:
+                        renderer.measure(html_for(draft, outlets_for(draft.source_ids, items_used)))
+                    except render.OverflowError_ as ex:
+                        problems.append(f"sentence is too long to typeset ({ex}); use fewer or shorter words")
+                if not problems:
+                    report = verify(draft, items_used, cfg.model)
+                    problems = report.flags
+                if not problems:
+                    break
+                log.info("attempt %d flagged:\n  - %s", attempt, "\n  - ".join(problems))
+                if attempt == 1:
+                    draft, items_used = write(story, cfg.model, feedback=problems, previous=draft)
+                else:
+                    raise ValueError("still flagged after one rewrite")
+        except (ValueError, RefusedError) as ex:
+            reasons.append(f"{story.items[0].title}: {ex}")
+            log.info("-> moving to next story (%s)", ex)
+            continue
+
+        outlets = outlets_for(draft.source_ids, items_used)
+        accent = accent_for(cfg, draft.category, draft.sensitive)
+        try:
+            fit = renderer.post(html_for(draft, outlets), out_dir / "post.jpg")
+        except render.OverflowError_ as ex:
+            reasons.append(f"{story.items[0].title}: layout: {ex}")
+            log.info("-> layout failed, moving to next story (%s)", ex)
+            continue
+
+        text = caption.build(draft.sentence, draft.caption_context, outlets, draft.hashtags)
+        (out_dir / "caption.txt").write_text(text, encoding="utf-8")
+        meta = {
+            "date": day.isoformat(), "number": number, "sentence": draft.sentence, "highlight": draft.highlight,
+            "category": category_label(draft.category, draft.sensitive), "topic": draft.category,
+            "sensitive": draft.sensitive, "accent": accent,
+            "alt_text": draft.alt_text, "caption_context": draft.caption_context, "hashtags": draft.hashtags,
+            "outlets": outlets, "links": story.links, "vector": dict(list(sorted(
+                story.vector.items(), key=lambda kv: -kv[1]))[:40]),
+            "sources": [i.to_dict() for i in items_used], "verification": report.claims if report else [],
+            "font_size": fit.size, "lines": fit.lines, "model": cfg.model,
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        (out_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        log.info("Preview ready: %s", out_dir)
+        print(text)
+        return 0
+
+    log.warning("NO POST TODAY: every significant story failed the checks. Skipping the day.\n  - %s",
+                "\n  - ".join(reasons))
+    return 2
+
+
+# ------------------------------------------------------------------ design tools
+
+def render_json(cfg: config.Config, args) -> int:
+    """Render posts from a JSON list of specs (design testing; no API calls)."""
+    specs = json.loads(Path(args.spec).read_text(encoding="utf-8"))
+    out = Path(args.out)
+    from .typography import smarten
+    with render.Renderer() as r:
+        for spec in specs:
+            sentence = smarten(spec["sentence"])
+            highlight = smarten(spec["highlight"]) if spec.get("highlight") else None
+            cat = spec.get("category", "World")
+            accent = accent_for(cfg, cat, spec.get("sensitive", False))
+            html = render.post_html(
+                sentence=sentence, highlight=highlight,
+                category=spec.get("category_label") or category_label(cat, spec.get("sensitive", False)),
+                accent=accent,
+                number=spec.get("number", 1), day=date.fromisoformat(spec["date"]) if spec.get("date") else today(cfg),
+                sources=spec["sources"], brand=cfg.brand["name"], tagline=cfg.brand["tagline"])
+            fit = r.post(html, out / f"{spec['name']}.jpg")
+            print(f"{spec['name']:>14}: {len(sentence.split())} words, {fit.size}px, {fit.lines} lines")
+    return 0
+
+
+def brand_assets(cfg: config.Config, args) -> int:
+    out = ROOT / "assets" / "brand"
+    render.render_profile(out / "profile.jpg")
+    render_launch(cfg, out, today(cfg))
+    print(f"wrote profile.jpg, launch.jpg, launch-caption.txt and launch-meta.json in {out}")
+    return 0
+
+
+def render_launch(cfg: config.Config, out: Path, day: date) -> Path:
+    """The launch post (No. 000). Published before any daily story; dated the day it goes out."""
+    outlets = [f.short for f in cfg.feeds]
+    html = render.post_html(sentence=caption.LAUNCH_SENTENCE, highlight="one sentence", category="Introducing",
+                            accent=cfg.accents["World"], number="000", day=day, sources=outlets,
+                            brand=cfg.brand["name"], tagline=cfg.brand["tagline"])
+    with render.Renderer() as r:
+        r.post(html, out / "launch.jpg")
+    (out / "launch-caption.txt").write_text(caption.build_launch(outlets), encoding="utf-8")
+    meta = {"kind": "launch", "date": day.isoformat(), "number": 0, "sentence": caption.LAUNCH_SENTENCE,
+            "alt_text": f"Newsprint-style card from WORLDLINE reading: \u201c{caption.LAUNCH_SENTENCE}\u201d"}
+    (out / "launch-meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return out / "launch.jpg"
+
+
+# ------------------------------------------------------------------ entry
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="worldline", description="The world, in one sentence.")
+    p.add_argument("--dry-run", action="store_true", help="do everything except the final Instagram call")
+    p.add_argument("-v", "--verbose", action="store_true")
+    sub = p.add_subparsers(dest="cmd")
+    pv = sub.add_parser("preview", help="write output/YYYY-MM-DD/{post.jpg,caption.txt,meta.json}; never posts")
+    pv.add_argument("--force", action="store_true", help="preview even if today is already published")
+    rj = sub.add_parser("render", help="render design test posts from a JSON spec (no API calls)")
+    rj.add_argument("spec")
+    rj.add_argument("--out", default=str(OUTPUT / "samples"))
+    sub.add_parser("brand-assets", help="render the profile picture and the launch post")
+    for name in ("preview", "render", "brand-assets"):
+        sub.choices[name].add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS)
+    args = p.parse_args(argv)
+
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
+                        format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
+    for noisy in ("httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)  # keeps request URLs/headers out of logs
+    config.load_env()
+    config.use_os_trust_store()
+    cfg = config.load()
+
+    from .llm import BillingGuardError, ClaudeCLIError, guard_no_api_key
+    try:
+        guard_no_api_key()  # every command: never run with an API key in reach
+        cmd = args.cmd or "preview"
+        if cmd == "preview":
+            if not hasattr(args, "force"):
+                args.force = False
+            return preview(cfg, args)
+        if cmd == "render":
+            return render_json(cfg, args)
+        if cmd == "brand-assets":
+            return brand_assets(cfg, args)
+    except BillingGuardError as ex:
+        log.error("%s", ex)
+        return 3
+    except ClaudeCLIError as ex:
+        log.error("Claude Code: %s", ex)
+        return 4
+    p.error(f"unknown command {cmd}")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
