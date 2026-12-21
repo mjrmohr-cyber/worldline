@@ -1,9 +1,11 @@
-"""Command line: python -m worldline [preview|publish|run|refresh-token|render|brand-assets]."""
+"""Command line: python -m worldline
+[preview|publish|run --auto|refresh-token|check-instagram|render|brand-assets] [--dry-run]."""
 from __future__ import annotations
 
 import argparse
 import json
 import logging
+import os
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -189,6 +191,114 @@ def render_launch(cfg: config.Config, out: Path, day: date) -> Path:
     return out / "launch.jpg"
 
 
+# ------------------------------------------------------------------ Instagram
+
+def _load_post(cfg: config.Config, day: date, kind: str) -> "publish.Post":
+    from . import publish
+    if kind == "launch":
+        out = OUTPUT / day.isoformat() / "launch"
+        out.mkdir(parents=True, exist_ok=True)
+        image = render_launch(cfg, out, day)  # dated the day it actually goes out
+        meta = json.loads((out / "launch-meta.json").read_text(encoding="utf-8"))
+        return publish.Post("launch", day.isoformat(), image, caption.build_launch([f.short for f in cfg.feeds]),
+                            meta["alt_text"], meta)
+    d = OUTPUT / day.isoformat()
+    if not (d / "meta.json").exists():
+        raise publish.PublishError(f"No preview for {day}: run `python -m worldline preview` first.")
+    meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    if meta.get("date") != day.isoformat():
+        raise publish.PublishError(f"{d / 'meta.json'} is for {meta.get('date')}, not {day}.")
+    return publish.Post("daily", day.isoformat(), d / "post.jpg", (d / "caption.txt").read_text(encoding="utf-8"),
+                        meta["alt_text"], meta)
+
+
+def publish_cmd(cfg: config.Config, args) -> int:
+    """Post exactly one thing: the launch post if it hasn't gone out yet, else today's preview."""
+    from . import publish
+    day = today(cfg)
+    hist = history.load()
+    kind = history.next_publish_kind(hist)
+    if kind == "daily" and history.posted_on(hist, day.isoformat()):
+        log.info("Today's story (%s) is already published; nothing to do.", day)
+        return 0
+    post = _load_post(cfg, day, kind)
+    log.info("%s%s post for %s: %s", "DRY RUN: " if args.dry_run else "", kind, day, post.image)
+    ig = publish.Instagram.from_env(cfg.instagram)
+    res = publish.post_one(ig, post, cfg.hosting, dry_run=args.dry_run)
+    if args.dry_run:
+        return 0
+    if kind == "launch":
+        history.record_launch(hist, res.media_id, res.permalink)
+    else:
+        history.record_published(hist, post.meta, res.media_id, res.permalink)
+    history.save(hist)
+    out = (OUTPUT / day.isoformat() / ("launch" if kind == "launch" else "")) / "published.json"
+    out.write_text(json.dumps(res.__dict__, indent=2), encoding="utf-8")
+    print(f"Published {kind} post: {res.permalink or res.media_id}")
+    return 0
+
+
+def run_cmd(cfg: config.Config, args) -> int:
+    """For the scheduler: preview, then publish only if AUTO_PUBLISH is exactly "true"."""
+    auto = os.environ.get("AUTO_PUBLISH", "").strip().lower() == "true"
+    if not args.auto:
+        log.error("`run` needs --auto (use `preview` and `publish` for the manual flow).")
+        return 1
+    hist = history.load()
+    if history.next_publish_kind(hist) == "daily":
+        args.force = False
+        code = preview(cfg, args)
+        if code != 0:
+            return code  # no story today (2) or an error: publish nothing
+    if not auto:
+        log.info("AUTO_PUBLISH is not \"true\": preview only, nothing published.")
+        return 0
+    return publish_cmd(cfg, args)
+
+
+def refresh_token_cmd(cfg: config.Config, args) -> int:
+    from . import publish
+    old = config.secret("IG_ACCESS_TOKEN")
+    if args.dry_run:
+        log.info("DRY RUN: would refresh the Instagram token; no call made.")
+        return 0
+    new, expires = publish.refresh_token(cfg.instagram, old)
+    publish.mask_in_actions(new)
+    log.info("Instagram token refreshed; valid for %d more days.", expires // 86400)
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        if new == old:
+            log.info("Token string unchanged; nothing to store.")
+            return 0
+        # Store it back as a repository secret (needs GH_SECRETS_TOKEN, a fine-grained token
+        # with Secrets: read and write on this repo).
+        import subprocess
+        pat = config.secret("GH_SECRETS_TOKEN")
+        r = subprocess.run(["gh", "secret", "set", "IG_ACCESS_TOKEN", "--repo", cfg.hosting["repo"]],
+                           input=new, text=True, capture_output=True, env={**os.environ, "GH_TOKEN": pat})
+        if r.returncode != 0:
+            log.error("Could not save the new token to GitHub Secrets: %s", publish.scrub(r.stderr, new, pat))
+            return 1
+        log.info("Saved the new token to the IG_ACCESS_TOKEN secret.")
+    else:
+        publish.write_env_value(ROOT / ".env", "IG_ACCESS_TOKEN", new)
+        log.info("Saved the new token to .env.")
+    return 0
+
+
+def check_instagram_cmd(cfg: config.Config, args) -> int:
+    """Read-only: confirm the token works and show which account it posts to. Never posts."""
+    from . import publish
+    ig = publish.Instagram.from_env(cfg.instagram)
+    me = ig.whoami()
+    used, total = ig.publishing_quota()
+    print(f"Token OK. Account: @{me.get('username')} ({me.get('account_type')}), "
+          f"user_id {me.get('user_id')}; publishing quota {used}/{total} used in 24h.")
+    if str(me.get("user_id")) != str(ig.user_id):
+        print(f"WARNING: IG_USER_ID in .env is {ig.user_id}, but this token belongs to {me.get('user_id')}.")
+        return 1
+    return 0
+
+
 # ------------------------------------------------------------------ entry
 
 def main(argv: list[str] | None = None) -> int:
@@ -202,7 +312,12 @@ def main(argv: list[str] | None = None) -> int:
     rj.add_argument("spec")
     rj.add_argument("--out", default=str(OUTPUT / "samples"))
     sub.add_parser("brand-assets", help="render the profile picture and the launch post")
-    for name in ("preview", "render", "brand-assets"):
+    sub.add_parser("publish", help="post the launch post (first time) or today's preview to Instagram")
+    rn = sub.add_parser("run", help="scheduler: preview, then publish only if AUTO_PUBLISH=true")
+    rn.add_argument("--auto", action="store_true")
+    sub.add_parser("refresh-token", help="renew the 60-day Instagram token")
+    sub.add_parser("check-instagram", help="read-only check of the Instagram token and account")
+    for name in ("preview", "render", "brand-assets", "publish", "run", "refresh-token", "check-instagram"):
         sub.choices[name].add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS)
     args = p.parse_args(argv)
 
@@ -214,7 +329,9 @@ def main(argv: list[str] | None = None) -> int:
     config.use_os_trust_store()
     cfg = config.load()
 
+    from .hosting import HostingError
     from .llm import BillingGuardError, ClaudeCLIError, guard_no_api_key
+    from .publish import PublishError
     try:
         guard_no_api_key()  # every command: never run with an API key in reach
         cmd = args.cmd or "preview"
@@ -226,6 +343,17 @@ def main(argv: list[str] | None = None) -> int:
             return render_json(cfg, args)
         if cmd == "brand-assets":
             return brand_assets(cfg, args)
+        if cmd == "publish":
+            return publish_cmd(cfg, args)
+        if cmd == "run":
+            return run_cmd(cfg, args)
+        if cmd == "refresh-token":
+            return refresh_token_cmd(cfg, args)
+        if cmd == "check-instagram":
+            return check_instagram_cmd(cfg, args)
+    except (PublishError, HostingError) as ex:
+        log.error("%s", ex)
+        return 5
     except BillingGuardError as ex:
         log.error("%s", ex)
         return 3

@@ -5,8 +5,8 @@ Contents API, then we wait until https://OWNER.github.io/REPO/posts/<file>.jpg a
 200 with Content-Type image/jpeg, because Instagram downloads the image itself.
 
 Token: GITHUB_TOKEN. GitHub Actions provides it automatically (workflow needs
-`permissions: contents: write`); for local publishing use a fine-grained token with
-Contents: read and write on this repo only.
+`permissions: contents: write`). Locally, if GITHUB_TOKEN isn't set, your `gh auth login`
+session is used.
 """
 from __future__ import annotations
 
@@ -27,9 +27,26 @@ class HostingError(RuntimeError):
     pass
 
 
+def github_token() -> str:
+    """GITHUB_TOKEN if set (GitHub Actions, or .env); otherwise your local `gh` login."""
+    tok = secret("GITHUB_TOKEN", required=False)
+    if tok:
+        return tok
+    import shutil
+    import subprocess
+    gh = shutil.which("gh") or r"C:\Program Files\GitHub CLI\gh.exe"
+    try:
+        out = subprocess.run([gh, "auth", "token"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        out = None
+    if out and out.returncode == 0 and out.stdout.strip():
+        return out.stdout.strip()
+    raise HostingError("No GitHub token: set GITHUB_TOKEN, or sign in with `gh auth login`.")
+
+
 def _headers() -> dict:
     return {
-        "Authorization": f"Bearer {secret('GITHUB_TOKEN')}",
+        "Authorization": f"Bearer {github_token()}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
@@ -46,7 +63,7 @@ def upload(hosting: dict, image: Path, name: str) -> str:
         raise HostingError("Set [hosting] repo and base_url in config.toml first.")
     path = f"{hosting['folder']}/{name}"
     url = f"{API}/repos/{repo}/contents/{path}"
-    with httpx.Client(headers=_headers(), timeout=60) as c:
+    with httpx.Client(headers=_headers(), timeout=120) as c:
         existing = c.get(url, params={"ref": branch})
         body = {
             "message": f"Add post image {name}",
@@ -64,7 +81,7 @@ def upload(hosting: dict, image: Path, name: str) -> str:
 def check_image_url(url: str) -> tuple[bool, str]:
     """True when the URL answers 200 with Content-Type image/jpeg."""
     try:
-        r = httpx.get(url, timeout=30, follow_redirects=True, headers={"Cache-Control": "no-cache"})
+        r = httpx.get(url, timeout=60, follow_redirects=True, headers={"Cache-Control": "no-cache"})
     except httpx.HTTPError as ex:
         return False, f"request failed: {ex}"
     ctype = r.headers.get("content-type", "").split(";")[0].strip().lower()
