@@ -101,7 +101,7 @@ def test_caption_under_limit_and_format():
     assert lines[0] == S
     assert lines[1] == ""
     assert "Sources: BBC · Guardian · NPR" in lines
-    assert caption.DISCLAIMER in lines
+    assert caption.CORRECTIONS in lines
     assert len([w for w in c.split() if w.startswith("#")]) <= 5
     assert len(c) <= 2200
 
@@ -110,7 +110,7 @@ def test_caption_trims_long_context():
     long_ctx = " ".join(["This is a long background sentence about the story."] * 80)
     c = caption.build(S, long_ctx, ["BBC", "DW"], ["A", "B", "C"])
     assert len(c) <= 2200
-    assert caption.DISCLAIMER in c
+    assert caption.CORRECTIONS in c
 
 
 # ---- grouping and the never-twice rule

@@ -1,4 +1,4 @@
-"""PUBLISH: post one image to Instagram (Instagram API with Instagram Login, graph.instagram.com).
+"""PUBLISH: post one image to Instagram (Instagram API with Unified Login, graph.facebook.com).
 
 Flow, per Meta's content-publishing docs (checked against v27.0, Dec 2026):
   1. GET  /<IG_ID>/content_publishing_limit   stop if the 24h quota is used up
@@ -8,14 +8,13 @@ Flow, per Meta's content-publishing docs (checked against v27.0, Dec 2026):
   5. POST /<IG_ID>/media_publish              creation_id -> media id   (skipped by --dry-run)
   6. GET  /<media_id>?fields=permalink        and record it in data/history.json
 
-Tokens never appear in logs: they go in the Authorization header (or, for the refresh call
-that requires it, the query string of a request whose URL is never logged), and any error
-text is scrubbed of the token before it is shown.
+Tokens never appear in logs: they go in the Authorization header, and any error text is
+scrubbed of the token before it is shown.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
-import os
 import re
 import time
 from dataclasses import dataclass
@@ -24,6 +23,7 @@ from pathlib import Path
 import httpx
 
 from . import config
+from .caption import CORRECTIONS
 
 log = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ def scrub(text: str, *secrets: str | None) -> str:
 class Instagram:
     user_id: str
     token: str
-    host: str = "https://graph.instagram.com"
+    host: str = "https://graph.facebook.com"
     version: str = "v27.0"
     client: httpx.Client | None = None
     sleep = staticmethod(time.sleep)
@@ -77,7 +77,14 @@ class Instagram:
 
     # -- the API calls --------------------------------------------------------------
     def whoami(self) -> dict:
-        return self._call("GET", "me", params={"fields": "user_id,username,account_type"})
+        """The Instagram account this token can post to: {"user_id", "username"}."""
+        rows = self._call("GET", "me/assigned_instagram_accounts", params={"fields": "id,username"}).get("data", [])
+        if self.user_id:
+            rows = [r for r in rows if str(r["id"]) == str(self.user_id)]
+        if len(rows) != 1:
+            names = ", ".join(f"@{r.get('username')}" for r in rows) or "none"
+            raise PublishError(f"expected exactly one Instagram account for this token, found: {names}")
+        return {"user_id": str(rows[0]["id"]), "username": rows[0].get("username")}
 
     def publishing_quota(self) -> tuple[int, int]:
         """(used, total) in the current 24h window."""
@@ -108,6 +115,10 @@ class Instagram:
             waited += delay
             delay = min(delay * 2, 60)
 
+    def recent_media(self, limit: int = 15) -> list[dict]:
+        return self._call("GET", f"{self.user_id}/media",
+                          params={"fields": "id,caption,permalink,timestamp", "limit": limit}).get("data", [])
+
     def publish(self, container_id: str) -> str:
         return self._call("POST", f"{self.user_id}/media_publish", data={"creation_id": container_id})["id"]
 
@@ -137,6 +148,30 @@ class Result:
     permalink: str | None = None
 
 
+def image_name(day: str, kind: str, image: Path) -> str:
+    """A fingerprint of the image in its name: a changed image gets a new URL, so Instagram can
+    never be handed an older version still cached under the same address."""
+    return f"{day}-{kind}-{hashlib.sha256(image.read_bytes()).hexdigest()[:10]}.jpg"
+
+
+def already_on_instagram(recent: list[dict], hist: dict, caption_text: str) -> dict | None:
+    """Compare Instagram itself with history.json before posting.
+
+    Returns the live post if this exact caption is already up (an earlier run posted it but could
+    not save that). Raises if some other WORLDLINE post is missing from history: then the
+    never-repeat check can't be trusted, so nothing is posted.
+    """
+    known = {str(p.get("media_id")) for p in hist["posts"]}
+    for m in recent:
+        if (m.get("caption") or "").strip() == caption_text.strip():
+            return m
+    missing = [m for m in recent if str(m["id"]) not in known and CORRECTIONS in (m.get("caption") or "")]
+    if missing:
+        raise PublishError("history.json is missing a post that is live on Instagram "
+                           f"({missing[0].get('permalink')}); not posting, to avoid repeating a story")
+    return None
+
+
 def post_one(ig: Instagram, post: Post, hosting: dict, *, dry_run: bool,
              upload=None, wait_public=None) -> Result:
     """Everything for one post. With dry_run, stops right before media_publish."""
@@ -149,7 +184,7 @@ def post_one(ig: Instagram, post: Post, hosting: dict, *, dry_run: bool,
     if used >= total:
         raise PublishError(f"Instagram publishing limit reached ({used}/{total} in 24h); not posting")
 
-    name = f"{post.date}-{post.kind}.jpg"
+    name = image_name(post.date, post.kind, post.image)
     url = upload(hosting, post.image, name)
     log.info("uploaded image: %s", url)
     wait_public(url)
@@ -169,21 +204,7 @@ def post_one(ig: Instagram, post: Post, hosting: dict, *, dry_run: bool,
     return result
 
 
-# -- token refresh -----------------------------------------------------------------------
-
-def refresh_token(ig_cfg: dict, token: str) -> tuple[str, int]:
-    """Exchange a valid long-lived token (>= 24h old) for a fresh 60-day one."""
-    try:
-        r = httpx.get(f"{ig_cfg['graph_host']}/refresh_access_token",
-                      params={"grant_type": "ig_refresh_token", "access_token": token}, timeout=90)
-        body = r.json()
-    except (httpx.HTTPError, ValueError) as ex:
-        raise PublishError(scrub(f"token refresh failed: {ex}", token)) from None
-    if r.status_code >= 400 or "access_token" not in body:
-        msg = (body.get("error") or {}).get("message", r.text[:300])
-        raise PublishError(scrub(f"token refresh failed: HTTP {r.status_code} {msg}", token))
-    return body["access_token"], int(body.get("expires_in", 0))
-
+# -- helpers -----------------------------------------------------------------------------
 
 def write_env_value(path: Path, key: str, value: str) -> None:
     """Set KEY=value in a .env file, keeping every other line as it is."""
@@ -198,9 +219,3 @@ def write_env_value(path: Path, key: str, value: str) -> None:
     if not done:
         out.append(f"{key}={value}")
     path.write_text("\n".join(out) + "\n", encoding="utf-8")
-
-
-def mask_in_actions(value: str) -> None:
-    """Tell GitHub Actions to hide this value in every later log line."""
-    if os.environ.get("GITHUB_ACTIONS") == "true":
-        print(f"::add-mask::{value}", flush=True)

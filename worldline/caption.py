@@ -5,7 +5,7 @@ import re
 
 MAX_CHARS = 2200
 MAX_HASHTAGS = 5
-DISCLAIMER = "Written by AI from the reporting above. Spot an error? Tell us in the comments."
+CORRECTIONS = "Spot an error? Tell us in the comments."
 
 
 def clean_hashtag(tag: str) -> str:
@@ -14,20 +14,19 @@ def clean_hashtag(tag: str) -> str:
 
 
 LAUNCH_SENTENCE = ("Every morning, WORLDLINE reads the world\u2019s leading news outlets and distils the "
-                   "day\u2019s biggest story into one sentence, checked against at least two of them.")
+                   "day\u2019s biggest story into one sentence.")
 
 
 def build_launch(outlets: list[str]) -> str:
-    """Caption for the launch post (No. 000). Same voice; no story, so no 'reporting above'."""
+    """Caption for the launch post (No. 000). Same voice, no story."""
     return "\n".join([
         "The world, in one sentence.",
         "",
         "Every morning, one post: the day\u2019s most significant world story, in a single sentence. "
-        "Every fact in it is reported by at least two of the outlets below. "
-        "No opinions, no clickbait. If no story clears that bar, we skip the day.",
+        "No opinions, no clickbait. If no story is solid enough, we skip the day.",
         "",
         "Sources: " + " · ".join(outlets),
-        "Written by AI, checked against multiple news outlets. Spot an error? Tell us in the comments.",
+        CORRECTIONS,
         "",
         "#WorldNews #News #DailyNews",
     ])
@@ -46,7 +45,7 @@ def build(sentence: str, context: str, outlets: list[str], hashtags: list[str]) 
         context.strip(),
         "",
         "Sources: " + " · ".join(outlets),
-        DISCLAIMER,
+        CORRECTIONS,
     ]
     if tags:
         parts += ["", " ".join(tags)]

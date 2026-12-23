@@ -218,13 +218,20 @@ def publish_cmd(cfg: config.Config, args) -> int:
     day = today(cfg)
     hist = history.load()
     kind = history.next_publish_kind(hist)
+    if getattr(args, "daily_only", False) and kind != "daily":
+        raise publish.PublishError("history.json has no launch post; refusing to post (is it up to date?)")
     if kind == "daily" and history.posted_on(hist, day.isoformat()):
         log.info("Today's story (%s) is already published; nothing to do.", day)
         return 0
     post = _load_post(cfg, day, kind)
     log.info("%s%s post for %s: %s", "DRY RUN: " if args.dry_run else "", kind, day, post.image)
     ig = publish.Instagram.from_env(cfg.instagram)
-    res = publish.post_one(ig, post, cfg.hosting, dry_run=args.dry_run)
+    live = publish.already_on_instagram(ig.recent_media(), hist, post.caption)
+    if live:
+        log.warning("This post is already on Instagram; recording it in history instead of posting again.")
+        res = publish.Result("", "", live["id"], live.get("permalink"))
+    else:
+        res = publish.post_one(ig, post, cfg.hosting, dry_run=args.dry_run)
     if args.dry_run:
         return 0
     if kind == "launch":
@@ -257,45 +264,58 @@ def run_cmd(cfg: config.Config, args) -> int:
 
 
 def refresh_token_cmd(cfg: config.Config, args) -> int:
+    """Unified Login tokens: Meta documents no refresh call, so check the token still works instead.
+
+    Fails loudly (exit 5) when it doesn't, so the scheduler shows an error rather than going quiet.
+    """
     from . import publish
-    old = config.secret("IG_ACCESS_TOKEN")
-    if args.dry_run:
-        log.info("DRY RUN: would refresh the Instagram token; no call made.")
-        return 0
-    new, expires = publish.refresh_token(cfg.instagram, old)
-    publish.mask_in_actions(new)
-    log.info("Instagram token refreshed; valid for %d more days.", expires // 86400)
-    if os.environ.get("GITHUB_ACTIONS") == "true":
-        if new == old:
-            log.info("Token string unchanged; nothing to store.")
-            return 0
-        # Store it back as a repository secret (needs GH_SECRETS_TOKEN, a fine-grained token
-        # with Secrets: read and write on this repo).
-        import subprocess
-        pat = config.secret("GH_SECRETS_TOKEN")
-        r = subprocess.run(["gh", "secret", "set", "IG_ACCESS_TOKEN", "--repo", cfg.hosting["repo"]],
-                           input=new, text=True, capture_output=True, env={**os.environ, "GH_TOKEN": pat})
-        if r.returncode != 0:
-            log.error("Could not save the new token to GitHub Secrets: %s", publish.scrub(r.stderr, new, pat))
-            return 1
-        log.info("Saved the new token to the IG_ACCESS_TOKEN secret.")
-    else:
-        publish.write_env_value(ROOT / ".env", "IG_ACCESS_TOKEN", new)
-        log.info("Saved the new token to .env.")
+    me = publish.Instagram.from_env(cfg.instagram).whoami()
+    log.info("Instagram token still works for @%s. If it ever stops, generate a new one in the Meta "
+             "dashboard: Use cases > Customize > API setup with Unified login.", me["username"])
     return 0
 
 
 def check_instagram_cmd(cfg: config.Config, args) -> int:
     """Read-only: confirm the token works and show which account it posts to. Never posts."""
     from . import publish
+    if not config.secret("IG_USER_ID", required=False):
+        # First run: look the ID up from the token and save it, so only the token is pasted by hand.
+        probe = publish.Instagram(user_id="", token=config.secret("IG_ACCESS_TOKEN"),
+                                  host=cfg.instagram["graph_host"], version=cfg.instagram["api_version"])
+        found = str(probe.whoami()["user_id"])
+        os.environ["IG_USER_ID"] = found
+        if not args.dry_run:
+            publish.write_env_value(ROOT / ".env", "IG_USER_ID", found)
+            print("Saved IG_USER_ID to .env.")
     ig = publish.Instagram.from_env(cfg.instagram)
     me = ig.whoami()
     used, total = ig.publishing_quota()
-    print(f"Token OK. Account: @{me.get('username')} ({me.get('account_type')}), "
-          f"user_id {me.get('user_id')}; publishing quota {used}/{total} used in 24h.")
-    if str(me.get("user_id")) != str(ig.user_id):
-        print(f"WARNING: IG_USER_ID in .env is {ig.user_id}, but this token belongs to {me.get('user_id')}.")
+    print(f"Token OK. Account: @{me.get('username')} "
+          f"(ID {me.get('user_id')}); publishing quota {used}/{total} used in 24h.")
+    handle = cfg.brand["handle"].lstrip("@")
+    if me.get("username") != handle:
+        print(f"WARNING: config.toml says @{handle}, but this token posts to @{me.get('username')}.")
         return 1
+    return 0
+
+
+def cloud_cmd(cfg: config.Config, args) -> int:
+    """Used by the GitHub workflow only: share the preview for approval, or record the outcome."""
+    from . import cloud
+    day = today(cfg)
+    if args.step == "share":
+        s = cloud.share(cfg.hosting, day, OUTPUT / day.isoformat(), args.code, args.run_url)
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+                f.write(cloud.summary(s, cfg.hosting))
+        if os.environ.get("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+                f.write(f"status={s['status']}\n")
+        log.info("preview status: %s", s["status"])
+    else:
+        entry = history.posted_on(history.load(), day.isoformat())
+        cloud.finish(cfg.hosting, day, "published" if entry else "publish_failed",
+                     entry.get("permalink") if entry else None)
     return 0
 
 
@@ -312,10 +332,15 @@ def main(argv: list[str] | None = None) -> int:
     rj.add_argument("spec")
     rj.add_argument("--out", default=str(OUTPUT / "samples"))
     sub.add_parser("brand-assets", help="render the profile picture and the launch post")
-    sub.add_parser("publish", help="post the launch post (first time) or today's preview to Instagram")
+    pb = sub.add_parser("publish", help="post the launch post (first time) or today's preview to Instagram")
+    pb.add_argument("--daily-only", action="store_true", help="refuse to post the launch post")
+    cl = sub.add_parser("cloud", help="GitHub Actions helper (not for manual use)")
+    cl.add_argument("step", choices=["share", "finish"])
+    cl.add_argument("--code", type=int, default=1)
+    cl.add_argument("--run-url", default="")
     rn = sub.add_parser("run", help="scheduler: preview, then publish only if AUTO_PUBLISH=true")
     rn.add_argument("--auto", action="store_true")
-    sub.add_parser("refresh-token", help="renew the 60-day Instagram token")
+    sub.add_parser("refresh-token", help="check the Instagram token still works")
     sub.add_parser("check-instagram", help="read-only check of the Instagram token and account")
     for name in ("preview", "render", "brand-assets", "publish", "run", "refresh-token", "check-instagram"):
         sub.choices[name].add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS)
@@ -345,6 +370,8 @@ def main(argv: list[str] | None = None) -> int:
             return brand_assets(cfg, args)
         if cmd == "publish":
             return publish_cmd(cfg, args)
+        if cmd == "cloud":
+            return cloud_cmd(cfg, args)
         if cmd == "run":
             return run_cmd(cfg, args)
         if cmd == "refresh-token":

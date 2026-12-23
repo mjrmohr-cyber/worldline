@@ -2,6 +2,7 @@
 launch goes first, and nothing publishes without `publish` or AUTO_PUBLISH=true."""
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -9,6 +10,7 @@ import pytest
 from worldline import cli, config, history, publish
 
 TOKEN = "IGAAsecretTOKEN123"
+LIVE = []  # what the fake Instagram profile currently shows
 
 
 def fake_instagram(status_sequence=("IN_PROGRESS", "FINISHED"), quota=(0, 100), fail_on=None):
@@ -63,7 +65,7 @@ def run(ig, post, dry_run):
 def test_dry_run_stops_before_media_publish(tmp_path):
     ig, calls = fake_instagram()
     res, uploads = run(ig, a_post(tmp_path), dry_run=True)
-    assert uploads == ["2026-12-21-daily.jpg"]
+    assert len(uploads) == 1 and uploads[0].startswith("2026-12-21-daily-")
     assert res.container_id == "C1" and res.media_id is None
     assert not any(p.endswith("/media_publish") for _, p in calls)
 
@@ -115,8 +117,9 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "OUTPUT", tmp_path / "output")
     monkeypatch.setattr(cli, "render_launch", lambda cfg, out, day: _fake_launch(out, day))
     monkeypatch.setattr(cli, "preview", lambda cfg, args: _fake_preview(tmp_path / "output", cli.today(cfg)))
-    monkeypatch.setattr(publish.Instagram, "from_env", classmethod(lambda c, ig: object()))
+    monkeypatch.setattr(publish.Instagram, "from_env", classmethod(lambda c, ig: SimpleNamespace(recent_media=lambda: list(LIVE))))
     posted = []
+    LIVE.clear()
 
     def fake_post_one(ig, post, hosting, *, dry_run, **kw):
         posted.append((post.kind, dry_run))
@@ -174,3 +177,77 @@ def test_run_auto_never_publishes_without_auto_publish_true(world, monkeypatch):
     monkeypatch.setenv("AUTO_PUBLISH", "true")
     assert cli.main(["run", "--auto"]) == 0
     assert posted == [("launch", False)]
+
+
+def test_check_instagram_fills_in_the_user_id(tmp_path, monkeypatch, capsys):
+    env = tmp_path / ".env"
+    env.write_text("IG_USER_ID=\nIG_ACCESS_TOKEN=x\n", encoding="utf-8")
+    monkeypatch.setattr(cli, "ROOT", tmp_path)
+    monkeypatch.setattr(config, "load_env", lambda: None)
+    monkeypatch.setenv("IG_USER_ID", "")
+    monkeypatch.setenv("IG_ACCESS_TOKEN", TOKEN)
+    monkeypatch.setattr(publish.Instagram, "whoami",
+                        lambda self: {"user_id": "17841", "username": "worldline.daily"})
+    monkeypatch.setattr(publish.Instagram, "publishing_quota", lambda self: (0, 100))
+    assert cli.main(["check-instagram"]) == 0
+    assert "IG_USER_ID=17841" in env.read_text(encoding="utf-8")
+    out = capsys.readouterr().out
+    assert "@worldline.daily" in out and TOKEN not in out
+
+
+def _accounts(rows, user_id=""):
+    def handler(req):
+        assert req.url.host == "graph.facebook.com" and req.url.path.endswith("/me/assigned_instagram_accounts")
+        return httpx.Response(200, json={"data": rows})
+    return publish.Instagram(user_id=user_id, token=TOKEN, client=httpx.Client(transport=httpx.MockTransport(handler)))
+
+
+def test_whoami_needs_exactly_one_matching_account():
+    one, two = {"id": "1", "username": "worldline.daily"}, {"id": "2", "username": "other"}
+    assert _accounts([one]).whoami() == {"user_id": "1", "username": "worldline.daily"}
+    assert _accounts([one, two], user_id="1").whoami()["username"] == "worldline.daily"
+    for rows, uid in (([], ""), ([one, two], ""), ([two], "1")):
+        with pytest.raises(publish.PublishError, match="exactly one"):
+            _accounts(rows, uid).whoami()
+
+
+def test_changed_image_gets_a_new_url(tmp_path):
+    post = a_post(tmp_path)
+    _, first = run(fake_instagram()[0], post, dry_run=True)
+    _, same = run(fake_instagram()[0], post, dry_run=True)
+    post.image.write_bytes(b"\xff\xd8changed")
+    _, changed = run(fake_instagram()[0], post, dry_run=True)
+    assert first == same and changed != first
+
+
+def _ready_for_daily(hist_path):
+    hist_path.write_text(json.dumps({"posts": [{"status": "published", "kind": "launch", "media_id": "L"}]}))
+    _fake_preview(cli.OUTPUT, cli.today(config.load()))
+
+
+def test_post_already_live_is_recorded_not_repeated(world):
+    posted, hist_path = world
+    _ready_for_daily(hist_path)
+    LIVE.append({"id": "M9", "caption": "cap", "permalink": "https://ig/p/9"})
+    assert cli.main(["publish"]) == 0
+    assert posted == []
+    assert json.loads(hist_path.read_text())["posts"][-1]["media_id"] == "M9"
+
+
+def test_live_post_missing_from_history_blocks_publishing(world):
+    posted, hist_path = world
+    _ready_for_daily(hist_path)
+    LIVE.append({"id": "M8", "caption": "Older story. Spot an error? Tell us in the comments.", "permalink": "p"})
+    assert cli.main(["publish"]) == 5
+    assert posted == []
+    LIVE[:] = [{"id": "X", "caption": "a photo the owner posted by hand"}]   # not ours: ignored
+    assert cli.main(["publish"]) == 0
+    assert posted == [("daily", False)]
+
+
+def test_cloud_never_posts_the_launch_or_yesterdays_preview(world):
+    posted, hist_path = world
+    assert cli.main(["publish", "--daily-only"]) == 5          # no history: would be the launch
+    hist_path.write_text(json.dumps({"posts": [{"status": "published", "kind": "launch", "media_id": "L"}]}))
+    assert cli.main(["publish", "--daily-only"]) == 5          # approved too late: no preview for today
+    assert posted == []

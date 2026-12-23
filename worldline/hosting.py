@@ -11,6 +11,7 @@ session is used.
 from __future__ import annotations
 
 import base64
+import hashlib
 import logging
 import time
 from pathlib import Path
@@ -56,25 +57,46 @@ def public_url(hosting: dict, name: str) -> str:
     return f"{hosting['base_url'].rstrip('/')}/{hosting['folder']}/{name}"
 
 
+def _contents_url(hosting: dict, path: str) -> str:
+    if "OWNER" in hosting["repo"]:
+        raise HostingError("Set [hosting] repo and base_url in config.toml first.")
+    return f"{API}/repos/{hosting['repo']}/contents/{path}"
+
+
+def get_file(hosting: dict, path: str) -> bytes | None:
+    """A file from the Pages branch, or None if it isn't there."""
+    with httpx.Client(headers=_headers(), timeout=60) as c:
+        r = c.get(_contents_url(hosting, path), params={"ref": hosting["branch"]})
+    if r.status_code == 404:
+        return None
+    if r.status_code != 200:
+        raise HostingError(f"GitHub read failed: HTTP {r.status_code}")
+    return base64.b64decode(r.json()["content"])
+
+
+def put_file(hosting: dict, path: str, data: bytes, message: str) -> None:
+    """Commit a file to the Pages branch, creating or replacing it. Unchanged files are left alone."""
+    url = _contents_url(hosting, path)
+    with httpx.Client(headers=_headers(), timeout=120) as c:
+        for attempt in range(4):
+            existing = c.get(url, params={"ref": hosting["branch"]})
+            body = {"message": message, "content": base64.b64encode(data).decode(), "branch": hosting["branch"]}
+            if existing.status_code == 200:
+                body["sha"] = existing.json()["sha"]
+                if body["sha"] == hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest():
+                    return
+            r = c.put(url, json=body)
+            if r.status_code in (200, 201):
+                return
+            if r.status_code != 409:   # 409 = another commit landed first: re-read and retry
+                break
+            time.sleep(2 * (attempt + 1))
+    raise HostingError(f"GitHub upload failed: HTTP {r.status_code} {r.json().get('message', '')}")
+
+
 def upload(hosting: dict, image: Path, name: str) -> str:
     """Commit `image` to the Pages branch as <folder>/<name>; return its public URL."""
-    repo, branch = hosting["repo"], hosting["branch"]
-    if "OWNER" in repo:
-        raise HostingError("Set [hosting] repo and base_url in config.toml first.")
-    path = f"{hosting['folder']}/{name}"
-    url = f"{API}/repos/{repo}/contents/{path}"
-    with httpx.Client(headers=_headers(), timeout=120) as c:
-        existing = c.get(url, params={"ref": branch})
-        body = {
-            "message": f"Add post image {name}",
-            "content": base64.b64encode(image.read_bytes()).decode(),
-            "branch": branch,
-        }
-        if existing.status_code == 200:
-            body["sha"] = existing.json()["sha"]  # re-upload of the same day replaces the file
-        r = c.put(url, json=body)
-        if r.status_code not in (200, 201):
-            raise HostingError(f"GitHub upload failed: HTTP {r.status_code} {r.json().get('message', '')}")
+    put_file(hosting, f"{hosting['folder']}/{name}", image.read_bytes(), f"Add post image {name}")
     return public_url(hosting, name)
 
 
