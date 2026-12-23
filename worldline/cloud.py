@@ -75,6 +75,11 @@ def write(hosting: dict, s: dict, *, notify: bool) -> None:
     gh.put_file(hosting, PAGE, page(s).encode(), f"Preview page {s['date']}")
     _put_json(hosting, LATEST, s)
     if notify:
+        if s["status"] == "ready":   # the message goes out on this commit: let the page go live first
+            try:
+                gh.wait_until_public(s["image_url"], timeout_s=300)
+            except gh.HostingError as ex:
+                log.warning("notifying anyway: %s", ex)
         _put_json(hosting, READY, {k: s.get(k) for k in ("date", "status", "sentence", "run_url", "updated_at")})
 
 

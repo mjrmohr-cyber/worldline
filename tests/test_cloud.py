@@ -15,6 +15,7 @@ def store(monkeypatch):
     files = {}
     monkeypatch.setattr(cloud.gh, "get_file", lambda h, p: files.get(p))
     monkeypatch.setattr(cloud.gh, "put_file", lambda h, p, data, msg: files.__setitem__(p, data))
+    monkeypatch.setattr(cloud.gh, "wait_until_public", lambda url, timeout_s=0: None)
     return files
 
 

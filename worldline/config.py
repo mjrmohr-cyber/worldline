@@ -65,7 +65,7 @@ def load(path: Path | None = None) -> Config:
 
 
 def secret(name: str, required: bool = True) -> str | None:
-    val = os.environ.get(name)
+    val = (os.environ.get(name) or "").strip()
     if required and not val:
         raise RuntimeError(f"Missing required secret {name} (set it in .env or GitHub Secrets)")
     return val
