@@ -1,20 +1,16 @@
 {
-  "date": "2026-12-24",
-  "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/51582316733",
-  "updated_at": "2026-12-24T12:17:18.216821+00:00",
-  "status": "published",
-  "number": 2,
-  "sentence": "Ukraine and European allies call for extending a 48-hour Christmas ceasefire with Russia to two weeks, while Russia reports violations of the truce.",
-  "category": "Conflict",
+  "date": "2026-12-25",
+  "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/51793164478",
+  "updated_at": "2026-12-25T13:35:39.319157+00:00",
+  "status": "ready",
+  "number": 3,
+  "sentence": "Trump does not rule out US military action against Cuba, saying the country cannot possess weapons that threaten United States security.",
+  "category": "Politics",
   "outlets": [
-    "Al Jazeera",
-    "BBC",
     "DW",
-    "France 24",
-    "Guardian"
+    "France 24"
   ],
-  "alt_text": "Newsprint-style card reading: \"Ukraine and European allies call for extending a 48-hour Christmas ceasefire with Russia to two weeks, while Russia reports violations of the truce.\"",
-  "caption": "Ukraine and European allies call for extending a 48-hour Christmas ceasefire with Russia to two weeks, while Russia reports violations of the truce.\n\nThe two-day truce took effect on Wednesday. Ukrainian President Volodymyr Zelenskyy has called for it to be extended to cover a full two weeks.\n\nSources: Al Jazeera · BBC · DW · France 24 · Guardian\nSpot an error? Tell us in the comments.\n\n#Ukraine #Russia #Ceasefire #Europe #WorldNews",
-  "image_url": "https://mjrmohr-cyber.github.io/worldline/posts/2026-12-24-daily-c489f87911.jpg",
-  "permalink": "https://www.instagram.com/p/DhVLtxmkkbF/"
+  "alt_text": "Newsprint-style card reading: \"Trump does not rule out US military action against Cuba, saying the country cannot possess weapons that threaten United States security.\"",
+  "caption": "Trump does not rule out US military action against Cuba, saying the country cannot possess weapons that threaten United States security.\n\nTrump has left open the possibility of US military action against Cuba. He says Cuba cannot have weapons that pose a threat to the United States.\n\nSources: DW · France 24\nSpot an error? Tell us in the comments.\n\n#Cuba #UnitedStates #Trump #WorldNews",
+  "image_url": "https://mjrmohr-cyber.github.io/worldline/posts/2026-12-25-daily-a10cfa9e96.jpg"
 }
