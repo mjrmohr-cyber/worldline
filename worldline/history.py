@@ -8,6 +8,7 @@ from pathlib import Path
 from .config import ROOT
 
 PATH = ROOT / "data" / "history.json"
+META_KEYS = ("date", "slot", "number", "sentence", "category", "outlets", "links", "vector")
 
 
 def load(path: Path = PATH) -> dict:
@@ -63,18 +64,17 @@ def recent_published(data: dict, days: int, now: datetime | None = None) -> list
     return out
 
 
-def posted_on(data: dict, date_str: str) -> dict | None:
-    for p in published(data):
-        if p.get("date") == date_str:
-            return p
-    return None
+def in_slot(data: dict, key: str) -> dict | None:
+    return next((p for p in published(data) if p.get("slot") == key), None)
 
 
-def record_published(data: dict, meta: dict, media_id: str, permalink: str | None) -> dict:
+def record_published(data: dict, meta: dict, media_id: str, permalink: str | None,
+                     published_at: str | None = None) -> dict:
     entry = {
         "status": "published",
         "kind": "daily",
         "date": meta["date"],
+        "slot": meta.get("slot"),
         "number": meta["number"],
         "sentence": meta["sentence"],
         "category": meta["category"],
@@ -83,7 +83,7 @@ def record_published(data: dict, meta: dict, media_id: str, permalink: str | Non
         "vector": meta["vector"],
         "media_id": media_id,
         "permalink": permalink,
-        "published_at": datetime.now(timezone.utc).isoformat(),
+        "published_at": published_at or datetime.now(timezone.utc).isoformat(),
     }
     data["posts"].append(entry)
     return entry

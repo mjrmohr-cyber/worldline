@@ -1,0 +1,37 @@
+name: Pause or resume
+
+# The owner's switch. Actions > Pause or resume > Run workflow.
+# A post is checked against it moments before it goes out, so it works even while a run is under way.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "What to do"
+        type: choice
+        options: [pause, resume]
+
+permissions:
+  contents: write     # one small file on the state branch
+
+concurrency:
+  group: worldline-switch
+
+jobs:
+  switch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - env:
+          ACTION: ${{ inputs.action }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python -m worldline cloud "$ACTION" | tee -a "$GITHUB_STEP_SUMMARY"

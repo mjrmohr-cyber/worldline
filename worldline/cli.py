@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import os
@@ -11,7 +12,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import caption, config, history, pick, render, sources
+from . import caption, check, config, history, pick, render, slots, sources
 from .config import ROOT
 
 log = logging.getLogger("worldline")
@@ -20,6 +21,18 @@ OUTPUT = ROOT / "output"
 
 def today(cfg: config.Config) -> date:
     return datetime.now(ZoneInfo(cfg.brand["timezone"])).date()
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _slot(cfg: config.Config, args) -> slots.Slot:
+    """--slot morning|evening, or a full key like 2026-12-27-evening; by default, the one for this time of day."""
+    want = getattr(args, "slot", None)
+    if not want:
+        return slots.by_clock(cfg, now())
+    return slots.make(cfg, today(cfg), want) if want in slots.NAMES else slots.parse(cfg, want)
 
 
 def accent_for(cfg: config.Config, category: str, sensitive: bool) -> str:
@@ -34,11 +47,15 @@ def category_label(category: str, sensitive: bool) -> str:
 # ------------------------------------------------------------------ preview
 
 def preview(cfg: config.Config, args) -> int:
-    day = today(cfg)
-    out_dir = OUTPUT / day.isoformat()
+    slot = _slot(cfg, args)
+    day = slot.day
+    out_dir = OUTPUT / day.isoformat() / slot.name
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for old in ("post.jpg", "caption.txt", "meta.json"):   # never leave an older post behind to be published
+        (out_dir / old).unlink(missing_ok=True)
     hist = history.load()
-    if history.posted_on(hist, day.isoformat()) and not args.force:
-        log.info("Already published for %s; nothing to do (use --force to preview anyway).", day)
+    if any(slots.key_of(cfg, p) == slot.key for p in history.published(hist)) and not args.force:
+        log.info("Already published for %s; nothing to do (use --force to preview anyway).", slot.key)
         return 0
 
     from .llm import check_auth
@@ -49,16 +66,17 @@ def preview(cfg: config.Config, args) -> int:
     for n in notes:
         log.info(n)
     if not candidates:
-        log.warning("NO POST TODAY: no story was reported by %d+ outlets (or all were already posted).",
+        log.warning("NO POST: no story was reported by %d+ outlets (or all were already posted).",
                     cfg.pick["min_outlets"])
         return 2
 
     from .triage import triage
-    eligible, dropped = triage(candidates, cfg.model, cfg.pick["min_significance"])
+    eligible, dropped = triage(candidates, cfg.model, cfg.pick["min_significance"],
+                               [p["sentence"] for p in recent if p.get("sentence")])
     for n in dropped:
         log.info(n)
     if not eligible:
-        log.warning("NO POST TODAY: no story reached significance %d/5. Skipping the day.",
+        log.warning("NO POST: no story reached significance %d/5. Skipping this slot.",
                     cfg.pick["min_significance"])
         return 2
     for k, r in enumerate(eligible, 1):
@@ -75,10 +93,10 @@ def preview(cfg: config.Config, args) -> int:
 
     stories = [r.story for r in eligible[: cfg.pick["max_attempts"]]]
     with render.Renderer() as renderer:
-        return _preview_candidates(cfg, stories, renderer, html_for, out_dir, day, number)
+        return _preview_candidates(cfg, stories, renderer, html_for, out_dir, slot, number)
 
 
-def _preview_candidates(cfg, candidates, renderer, html_for, out_dir, day, number) -> int:
+def _preview_candidates(cfg, candidates, renderer, html_for, out_dir, slot, number) -> int:
     from .llm import RefusedError
     from .verify import verify
     from .write import outlets_for, write
@@ -124,22 +142,25 @@ def _preview_candidates(cfg, candidates, renderer, html_for, out_dir, day, numbe
         text = caption.build(draft.sentence, draft.caption_context, outlets, draft.hashtags)
         (out_dir / "caption.txt").write_text(text, encoding="utf-8")
         meta = {
-            "date": day.isoformat(), "number": number, "sentence": draft.sentence, "highlight": draft.highlight,
+            "date": slot.day.isoformat(), "slot": slot.key, "number": number, "sentence": draft.sentence, "highlight": draft.highlight,
             "category": category_label(draft.category, draft.sensitive), "topic": draft.category,
             "sensitive": draft.sensitive, "accent": accent,
             "alt_text": draft.alt_text, "caption_context": draft.caption_context, "hashtags": draft.hashtags,
             "outlets": outlets, "links": story.links, "vector": dict(list(sorted(
                 story.vector.items(), key=lambda kv: -kv[1]))[:40]),
             "sources": [i.to_dict() for i in items_used], "verification": report.claims if report else [],
+            "verified": {"sentence": draft.sentence, "context": draft.caption_context},
+            "rendered": fit.rendered, "image_sha256": hashlib.sha256((out_dir / "post.jpg").read_bytes()).hexdigest(),
             "font_size": fit.size, "lines": fit.lines, "model": cfg.model,
             "generated_at": datetime.now(timezone.utc).isoformat(),
         }
         (out_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
-        log.info("Preview ready: %s", out_dir)
+        check.require_ok(out_dir)
+        log.info("Preview ready and final check passed: %s", out_dir)
         print(text)
         return 0
 
-    log.warning("NO POST TODAY: every significant story failed the checks. Skipping the day.\n  - %s",
+    log.warning("NO POST: every significant story failed the checks. Skipping this slot.\n  - %s",
                 "\n  - ".join(reasons))
     return 2
 
@@ -193,56 +214,151 @@ def render_launch(cfg: config.Config, out: Path, day: date) -> Path:
 
 # ------------------------------------------------------------------ Instagram
 
-def _load_post(cfg: config.Config, day: date, kind: str) -> "publish.Post":
+def _load_launch(cfg: config.Config, day: date) -> "publish.Post":
     from . import publish
-    if kind == "launch":
-        out = OUTPUT / day.isoformat() / "launch"
-        out.mkdir(parents=True, exist_ok=True)
-        image = render_launch(cfg, out, day)  # dated the day it actually goes out
-        meta = json.loads((out / "launch-meta.json").read_text(encoding="utf-8"))
-        return publish.Post("launch", day.isoformat(), image, caption.build_launch([f.short for f in cfg.feeds]),
-                            meta["alt_text"], meta)
-    d = OUTPUT / day.isoformat()
-    if not (d / "meta.json").exists():
-        raise publish.PublishError(f"No preview for {day}: run `python -m worldline preview` first.")
-    meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
-    if meta.get("date") != day.isoformat():
-        raise publish.PublishError(f"{d / 'meta.json'} is for {meta.get('date')}, not {day}.")
-    return publish.Post("daily", day.isoformat(), d / "post.jpg", (d / "caption.txt").read_text(encoding="utf-8"),
+    out = OUTPUT / day.isoformat() / "launch"
+    out.mkdir(parents=True, exist_ok=True)
+    image = render_launch(cfg, out, day)  # dated the day it actually goes out
+    meta = json.loads((out / "launch-meta.json").read_text(encoding="utf-8"))
+    return publish.Post("launch", day.isoformat(), image, caption.build_launch([f.short for f in cfg.feeds]),
                         meta["alt_text"], meta)
 
 
-def publish_cmd(cfg: config.Config, args) -> int:
-    """Post exactly one thing: the launch post if it hasn't gone out yet, else today's preview."""
+def _load_post(slot: slots.Slot) -> "publish.Post":
+    """The exact files made by `preview` for this slot, if they pass the final check."""
     from . import publish
-    day = today(cfg)
+    d = OUTPUT / slot.day.isoformat() / slot.name
+    if not (d / "meta.json").exists():
+        raise publish.PublishError(f"No preview for {slot.key}: run `python -m worldline preview` first.")
+    meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    if meta.get("slot") != slot.key:
+        raise publish.PublishError(f"{d / 'meta.json'} is for {meta.get('slot')}, not {slot.key}.")
+    check.require_ok(d)
+    return publish.Post(slot.name, slot.day.isoformat(), d / "post.jpg",
+                        (d / "caption.txt").read_text(encoding="utf-8"), meta["alt_text"], meta)
+
+
+def _actions_output(**values) -> None:
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            for k, v in values.items():
+                f.write(f"{k}={' '.join(str(v).split())[:500]}\n")
+
+
+def publish_cmd(cfg: config.Config, args) -> int:
+    """Post exactly one thing: the launch post if it hasn't gone out yet, else this slot's preview."""
+    from . import publish
+    if history.next_publish_kind(history.load()) == "launch":
+        if getattr(args, "cloud", False):
+            raise publish.PublishError("history.json has no launch post; refusing to post (is it up to date?)")
+        return _publish_launch(cfg, args)
+    try:
+        outcome = _publish_slot(cfg, args)
+    except publish.SkipSlot as ex:
+        log.warning("Not posting: %s", ex)
+        _actions_output(outcome=ex.outcome, why=ex)
+        return 2
+    except (publish.PublishError, check.CheckError) as ex:
+        _actions_output(outcome="failed", why=ex)
+        raise
+    _actions_output(outcome=outcome)
+    return 0
+
+
+def _publish_launch(cfg: config.Config, args) -> int:
+    from . import publish
     hist = history.load()
-    kind = history.next_publish_kind(hist)
-    if getattr(args, "daily_only", False) and kind != "daily":
-        raise publish.PublishError("history.json has no launch post; refusing to post (is it up to date?)")
-    if kind == "daily" and history.posted_on(hist, day.isoformat()):
-        log.info("Today's story (%s) is already published; nothing to do.", day)
-        return 0
-    post = _load_post(cfg, day, kind)
-    log.info("%s%s post for %s: %s", "DRY RUN: " if args.dry_run else "", kind, day, post.image)
+    post = _load_launch(cfg, today(cfg))
     ig = publish.Instagram.from_env(cfg.instagram)
     live = publish.already_on_instagram(ig.recent_media(), hist, post.caption)
-    if live:
-        log.warning("This post is already on Instagram; recording it in history instead of posting again.")
-        res = publish.Result("", "", live["id"], live.get("permalink"))
-    else:
-        res = publish.post_one(ig, post, cfg.hosting, dry_run=args.dry_run)
-    if args.dry_run:
-        return 0
-    if kind == "launch":
+    res = (publish.Result("", "", live["id"], live.get("permalink")) if live
+           else publish.post_one(ig, post, cfg.hosting, dry_run=args.dry_run))
+    if not args.dry_run:
         history.record_launch(hist, res.media_id, res.permalink)
-    else:
-        history.record_published(hist, post.meta, res.media_id, res.permalink)
-    history.save(hist)
-    out = (OUTPUT / day.isoformat() / ("launch" if kind == "launch" else "")) / "published.json"
-    out.write_text(json.dumps(res.__dict__, indent=2), encoding="utf-8")
-    print(f"Published {kind} post: {res.permalink or res.media_id}")
+        history.save(hist)
+        print(f"Published launch post: {res.permalink or res.media_id}")
     return 0
+
+
+def _publish_slot(cfg: config.Config, args) -> str:
+    from . import publish, state
+    cloud_run, dry = getattr(args, "cloud", False), args.dry_run
+    slot = _slot(cfg, args)
+    hist = history.load()
+    if not dry and any(slots.key_of(cfg, p) == slot.key for p in history.published(hist)):
+        log.info("%s is already published; nothing to do.", slot.key)
+        return "published"
+    if cloud_run and not dry and os.environ.get("AUTO_PUBLISH", "").strip() != "true":
+        raise publish.SkipSlot("automatic publishing is off (AUTO_PUBLISH is not \"true\")", "off")
+
+    ig = publish.Instagram.from_env(cfg.instagram)
+    recent = ig.recent_media()
+    if cloud_run and not dry and _settle_pending(cfg, ig, recent, hist, slot):
+        return "published" if history.in_slot(hist, slot.key) else "settled"
+
+    post = _load_post(slot)
+    log.info("%s%s: %s", "DRY RUN: " if dry else "", slot.key, post.image)
+    live = publish.already_on_instagram(recent, hist, post.caption)
+    if live and not dry:
+        log.warning("This post is already on Instagram; recording it in history instead of posting again.")
+        _record(hist, post.meta, live["id"], live.get("permalink"), live.get("timestamp"))
+        return "published"
+
+    launch = {str(p.get("media_id")) for p in hist["posts"] if p.get("kind") == "launch"}
+    live_times = [datetime.fromisoformat(m["timestamp"]) for m in recent
+                  if m.get("timestamp") and str(m["id"]) not in launch
+                  and caption.CORRECTIONS in (m.get("caption") or "")]   # not photos posted by hand
+
+    def ensure_allowed() -> None:
+        why = slots.blocked(cfg, now(), slot, history.published(hist), live_times, window=cloud_run)
+        if why:
+            raise publish.SkipSlot(why)
+        if cloud_run and state.control(cfg.hosting)["paused"]:
+            raise publish.SkipSlot("publishing is paused", "paused")
+
+    def before_publish(container: str) -> None:
+        ensure_allowed()
+        if cloud_run:   # remembered first, so a lost answer can always be settled later
+            s = state.slots(cfg.hosting)
+            s["pending"] = {"container": container, "caption": post.caption,
+                            "meta": {k: post.meta.get(k) for k in history.META_KEYS}}
+            state.save_slots(cfg.hosting, s, f"{slot.key}: publishing")
+
+    if not dry:
+        ensure_allowed()
+    res = publish.post_one(ig, post, cfg.hosting, dry_run=dry, before_publish=before_publish)
+    if dry:
+        return "dry"
+    _record(hist, post.meta, res.media_id, res.permalink)
+    print(f"Published {slot.key}: {res.permalink or res.media_id}")
+    return "published"
+
+
+def _record(hist: dict, meta: dict, media_id: str, permalink: str | None, when: str | None = None) -> None:
+    history.record_published(hist, meta, media_id, permalink, when)
+    history.save(hist)
+
+
+def _settle_pending(cfg, ig, recent, hist, slot) -> bool:
+    """Deal with an earlier post whose result was never confirmed. True if it turned out to be live."""
+    from . import publish, state
+    s = state.slots(cfg.hosting)
+    old = s.get("pending")
+    if not old:
+        return False
+    live = publish.find_live(recent, old["caption"])
+    known = {str(p.get("media_id")) for p in hist["posts"]}
+    if live is None and not history.in_slot(hist, old["meta"]["slot"]) \
+            and ig.container_status(old["container"]) == "PUBLISHED":
+        raise publish.UnclearError(f"the post for {old['meta']['slot']} was published but can't be found; not posting")
+    if live and str(live["id"]) not in known:
+        log.warning("An earlier post is live but was not recorded; recording it now: %s", live.get("permalink"))
+        _record(hist, old["meta"], live["id"], live.get("permalink"), live.get("timestamp"))
+        return True   # kept as pending until the saved history is seen to contain it
+    s.pop("pending")
+    state.save_slots(cfg.hosting, s, "Settled the last post")
+    return False
 
 
 def run_cmd(cfg: config.Config, args) -> int:
@@ -300,22 +416,24 @@ def check_instagram_cmd(cfg: config.Config, args) -> int:
 
 
 def cloud_cmd(cfg: config.Config, args) -> int:
-    """Used by the GitHub workflow only: share the preview for approval, or record the outcome."""
-    from . import cloud
-    day = today(cfg)
-    if args.step == "share":
-        s = cloud.share(cfg.hosting, day, OUTPUT / day.isoformat(), args.code, args.run_url)
-        if os.environ.get("GITHUB_STEP_SUMMARY"):
-            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-                f.write(cloud.summary(s, cfg.hosting))
-        if os.environ.get("GITHUB_OUTPUT"):
-            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
-                f.write(f"status={s['status']}\n")
-        log.info("preview status: %s", s["status"])
-    else:
-        entry = history.posted_on(history.load(), day.isoformat())
-        cloud.finish(cfg.hosting, day, "published" if entry else "publish_failed",
-                     entry.get("permalink") if entry else None)
+    """Used by the GitHub workflows only."""
+    from . import cloud, state
+    if args.step == "gate":
+        p = cloud.gate(cfg)
+        _actions_output(go=str(p.go).lower(), slot=p.slot.key if p.slot else "", why=p.why)
+    elif args.step == "record":
+        env = os.environ.get   # passed as variables, never pasted into a shell command
+        code = env("CODE") or ""
+        status = cloud.record(cfg, env("SLOT") or "", code=int(code) if code.isdigit() else None,
+                              outcome=env("OUTCOME") or "", why=env("WHY") or "",
+                              saved=env("SAVED") == "true", run_url=env("RUN_URL") or "")
+        log.info("recorded: %s", status)
+    elif args.step == "pause":
+        state.set_paused(cfg.hosting, True, "you paused it" if not args.reason else args.reason)
+        print("Publishing is PAUSED. Nothing will be posted until you choose resume.")
+    elif args.step == "resume":
+        state.set_paused(cfg.hosting, False, "resumed by hand")
+        print("Publishing is ON again. The next open slot will be posted.")
     return 0
 
 
@@ -326,18 +444,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dry-run", action="store_true", help="do everything except the final Instagram call")
     p.add_argument("-v", "--verbose", action="store_true")
     sub = p.add_subparsers(dest="cmd")
-    pv = sub.add_parser("preview", help="write output/YYYY-MM-DD/{post.jpg,caption.txt,meta.json}; never posts")
-    pv.add_argument("--force", action="store_true", help="preview even if today is already published")
+    pv = sub.add_parser("preview", help="write output/<date>/<slot>/{post.jpg,caption.txt,meta.json}; never posts")
+    pv.add_argument("--slot", help="morning, evening, or e.g. 2026-12-27-evening (default: by the clock)")
+    pv.add_argument("--force", action="store_true", help="preview even if this slot is already published")
     rj = sub.add_parser("render", help="render design test posts from a JSON spec (no API calls)")
     rj.add_argument("spec")
     rj.add_argument("--out", default=str(OUTPUT / "samples"))
     sub.add_parser("brand-assets", help="render the profile picture and the launch post")
-    pb = sub.add_parser("publish", help="post the launch post (first time) or today's preview to Instagram")
-    pb.add_argument("--daily-only", action="store_true", help="refuse to post the launch post")
+    pb = sub.add_parser("publish", help="post this slot's preview to Instagram, now")
+    pb.add_argument("--slot", help="morning, evening, or e.g. 2026-12-27-evening (default: by the clock)")
+    pb.add_argument("--cloud", action="store_true", help="GitHub Actions: also obey AUTO_PUBLISH, the pause switch and slot times")
     cl = sub.add_parser("cloud", help="GitHub Actions helper (not for manual use)")
-    cl.add_argument("step", choices=["share", "finish"])
-    cl.add_argument("--code", type=int, default=1)
-    cl.add_argument("--run-url", default="")
+    cl.add_argument("step", choices=["gate", "record", "pause", "resume"])
+    cl.add_argument("--reason", default="")
     rn = sub.add_parser("run", help="scheduler: preview, then publish only if AUTO_PUBLISH=true")
     rn.add_argument("--auto", action="store_true")
     sub.add_parser("refresh-token", help="check the Instagram token still works")
@@ -354,6 +473,7 @@ def main(argv: list[str] | None = None) -> int:
     config.use_os_trust_store()
     cfg = config.load()
 
+    from .check import CheckError
     from .hosting import HostingError
     from .llm import BillingGuardError, ClaudeCLIError, guard_no_api_key
     from .publish import PublishError
@@ -378,14 +498,17 @@ def main(argv: list[str] | None = None) -> int:
             return refresh_token_cmd(cfg, args)
         if cmd == "check-instagram":
             return check_instagram_cmd(cfg, args)
-    except (PublishError, HostingError) as ex:
+    except (PublishError, HostingError, CheckError) as ex:
         log.error("%s", ex)
+        _actions_output(error=ex)
         return 5
     except BillingGuardError as ex:
         log.error("%s", ex)
+        _actions_output(error=ex)
         return 3
     except ClaudeCLIError as ex:
         log.error("Claude Code: %s", ex)
+        _actions_output(error=f"Claude Code: {ex}")
         return 4
     p.error(f"unknown command {cmd}")
     return 1

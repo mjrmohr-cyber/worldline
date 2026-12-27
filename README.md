@@ -1,41 +1,66 @@
 # WORLDLINE
 
-The world, in one sentence. One Instagram post a day at [@worldline.daily](https://www.instagram.com/worldline.daily/).
+The world, in one sentence. Two Instagram posts a day at [@worldline.daily](https://www.instagram.com/worldline.daily/), made and published automatically. No laptop and no approval needed.
 
-Instagram bio: `The world, in one sentence. Every morning.`
+Instagram bio: `The world, in one sentence. Twice a day. Written by AI.`
 
 ## A normal day
 
-1. From 06:30 London time, GitHub gathers the news, picks a story, writes it, checks it against at least two outlets and designs the post. GitHub's timers can run late.
-2. Claude sends a message with the sentence and a link.
-3. Open the link, look at the image and caption, then **Review deployments → instagram → Approve and deploy**. Choose **Reject** to skip the day.
-4. That exact image and caption are posted, and `data/history.json` is saved back to this repo.
+| Slot | Aims for (London time) | Skipped after |
+|---|---|---|
+| Morning | 07:30 | 12:30 |
+| Evening | 18:00 | 23:00 |
 
-Previews must be approved the same day. Nothing is posted without approval. If no story passes the checks, the day is skipped.
+For each slot, GitHub gathers the news, picks a story, writes it, fact-checks it, designs it, checks the finished post and publishes it. `data/history.json` is then saved back to this repo.
 
-- Today's preview: <https://mjrmohr-cyber.github.io/worldline/preview/>
-- Make a new one now: **Actions → WORLDLINE daily → Run workflow**. This retires any preview still waiting.
+GitHub's timer is erratic: it is set to try every half hour, but only a few tries a day really start. A run that is up to 5 hours early waits for its slot. A run that is late posts at once. The change between GMT and BST is handled.
 
-## What stops a repeat or a mistake
+- Recent posts and skipped slots: <https://mjrmohr-cyber.github.io/worldline/preview/>
+- Times and limits: `[schedule]` in `config.toml`
 
-- A story posted in the last 7 days is not picked again.
-- Before posting, Instagram itself is compared with `data/history.json`. If a post is live but missing from the history, nothing is posted until that is fixed.
-- One story a day, and never the launch post again.
-- The Instagram token is locked in the `instagram` environment until a run is approved.
-- If the approval rule is ever removed, publishing still refuses unless the variable `AUTO_PUBLISH` is `true`.
+## Pause and resume
+
+1. Open [Pause or resume](https://github.com/mjrmohr-cyber/worldline/actions/workflows/pause.yml) on your phone, signed in to GitHub.
+2. Tap **Run workflow**, choose **pause** or **resume**, and tap the green **Run workflow** button.
+
+It takes about half a minute. A post is checked against the switch moments before it goes out, so pausing works even while a run is under way. Publishing also pauses itself after 3 failed runs in a row, and stays paused until you choose **resume**.
+
+## What stops a mistake
+
+Nobody reviews the posts, so if any check fails, nothing is posted. The rules are never loosened to fill a slot.
+
+- **Sources:** every fact needs at least two outlets, checked by a second, separate call.
+- **Significance:** only stories rated 4 or 5 out of 5. If none passes, the slot is skipped.
+- **Repeats:** nothing from the last 7 days, including follow-ups to the morning's story.
+- **Final check:** the text fits, the wording on the image and in the caption is exactly what was fact-checked, and the sources and AI disclosure are there. It runs again on the exact files being posted.
+- **Spacing:** one post per slot, two a day, at least 4 hours apart. A missed slot is never caught up.
+- **Double posts:** Instagram is compared with the history before every post. If Instagram's answer to a post is lost, WORLDLINE looks at the profile instead of posting again, and settles it before posting anything else.
+- **Off switch:** nothing is posted unless the variable `AUTO_PUBLISH` is exactly `true`.
+
+## Messages
+
+Claude messages you only when a run fails, publishing is paused, or a token stops working. It also warns you from 30 days before the Claude token runs out, and sends a summary every Sunday evening.
 
 ## Settings on GitHub
 
 | Where | Name | What |
 |---|---|---|
-| Actions secret | `CLAUDE_CODE_OAUTH_TOKEN` | From `claude setup-token`. Uses the Claude subscription, never an API key. |
+| Actions secret | `CLAUDE_CODE_OAUTH_TOKEN` | From `claude setup-token`. Uses the Claude subscription, never an API key. Lasts about a year: when you renew it, update `claude_expires` in `config.toml`. |
 | Environment `instagram`, secret | `IG_ACCESS_TOKEN` | Meta app → Use cases → Customize → API setup with Unified login → Generate token |
 | Actions variable | `IG_USER_ID` | The Instagram account ID (not secret) |
-| Environment `instagram` | Required reviewer | The person who approves posts |
+| Actions variable | `AUTO_PUBLISH` | `true` = automatic publishing is on |
 
-**Automatic posting** is off. Turning it on takes two steps: remove the required reviewer from the `instagram` environment, and add the variable `AUTO_PUBLISH` = `true`.
+To go back to approving each post, add yourself as a **required reviewer** on the `instagram` environment.
 
-**The 60-day rule:** GitHub turns off timers in public repos after 60 days without activity. Every post commits to this repo, and after 14 quiet days the workflow commits a heartbeat. If it is ever off, use **Actions → WORLDLINE daily → Enable workflow**.
+| Branch | What it holds |
+|---|---|
+| `main` | The code and the post history |
+| `gh-pages` | Post images and the status page |
+| `state` | The pause switch, slot results and alerts |
+
+**The 60-day rule:** GitHub turns off timers in public repos after 60 days without activity. Every post commits to this repo, and after 14 quiet days a heartbeat is committed, even while paused.
+
+**Dry run:** **Actions → WORLDLINE → Run workflow** with **Dry run** ticked does everything except the final Instagram call.
 
 ## On a computer (optional)
 
@@ -48,8 +73,8 @@ copy .env.example .env
 
 | Command (`python -m worldline ...`) | What it does |
 |---|---|
-| `preview` | Writes `output/<date>/`. Never posts. |
-| `publish` | Posts today's preview **immediately**. Run `git pull` first, and push `data/history.json` after. |
+| `preview --slot evening` | Writes `output/<date>/<slot>/`. Never posts. |
+| `publish --slot evening` | Posts that preview **immediately**. Run `git pull` first, and push `data/history.json` after. |
 | `--dry-run publish` | Everything except the final Instagram call |
 | `check-instagram` | Read-only check of the token and account |
 

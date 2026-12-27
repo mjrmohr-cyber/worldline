@@ -1,18 +1,33 @@
-name: WORLDLINE daily
+name: WORLDLINE
 
-# Makes one preview each morning, then waits for approval before posting it.
+# Two posts a day, 07:30 and 18:00 London time, with nobody in the loop.
 #
-# GitHub's timers are best-effort: runs can start hours late or be dropped. So the timer fires
-# every half hour through the morning, and the "gate" step lets through only the first one after
-# 06:30 London time on a day that has no preview yet. The rest stop within seconds.
+# GitHub's timers are best-effort: of these tries only a few a day really start, often hours off.
+# So every run asks the gate: is a slot open, is it still unfilled, is publishing paused? A run that
+# is early waits for its slot; one that is late goes at once; all others stop within seconds.
+# The rules live in worldline/slots.py and the times in config.toml.
 on:
   schedule:
-    - cron: "13,43 0-16 * * *"   # UTC
-  workflow_dispatch:             # "Run workflow" button: makes a fresh preview now
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: everything except the final Instagram call"
+        type: boolean
+        default: true
+      slot:
+        description: "Dry run only: which slot"
+        type: choice
+        options: [morning, evening]
 
 # Only schedule and manual triggers: never pull requests, so forks can't reach secrets.
 permissions:
   contents: read
+
+# One real run at a time, so two can never fill the same slot. Dry runs have their own lane.
+concurrency:
+  group: worldline-${{ inputs.dry_run && 'dry' || 'live' }}
+  cancel-in-progress: false
 
 env:
   TZ: Europe/London
@@ -21,138 +36,18 @@ env:
   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
 jobs:
-  preview:
+  prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: write      # preview files on gh-pages, heartbeat commit
-      actions: write       # cancel an older unapproved run, keep this workflow enabled
-    concurrency:
-      group: worldline-preview
-      cancel-in-progress: false
+    timeout-minutes: 350        # room for an early run to wait for its slot
     outputs:
-      status: ${{ steps.share.outputs.status }}
+      go: ${{ steps.gate.outputs.go || steps.dry.outputs.go }}
+      slot: ${{ steps.gate.outputs.slot || steps.dry.outputs.slot }}
+      code: ${{ steps.preview.outputs.code }}
+      error: ${{ steps.preview.outputs.error || steps.gate.outputs.error }}
     steps:
-      - name: Gate (first run after 06:30 in London, once a day)
-        id: gate
-        run: |
-          now=$(date +%H%M); today=$(date +%F)
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/contents/preview/latest.json?ref=gh-pages" \
-                     -H "Accept: application/vnd.github.raw+json" 2>/dev/null || echo '{}')
-          day=$(jq -r '.date // ""' <<<"$latest" 2>/dev/null || true)
-          status=$(jq -r '.status // ""' <<<"$latest" 2>/dev/null || true)
-          attempts=$(jq -r '.attempts // 0' <<<"$latest" 2>/dev/null || echo 0)
-          go=true; why="starting today's preview"
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then why="started by hand"
-          elif [ "$((10#$now))" -lt 630 ] || [ "$((10#$now))" -ge 1800 ]; then go=false; why="outside 06:30-18:00"
-          elif [ "$day" = "$today" ] && [ "$status" != "error" ]; then go=false; why="today is already '$status'"
-          elif [ "$day" = "$today" ] && [ "$attempts" -ge 2 ]; then go=false; why="failed twice today, giving up"
-          fi
-          echo "go=$go" >> "$GITHUB_OUTPUT"
-          echo "London $today $now: go=$go ($why)"
-
       - uses: actions/checkout@v4
-        if: steps.gate.outputs.go == 'true'
         with:
           ref: main
-
-      - uses: actions/setup-python@v5
-        if: steps.gate.outputs.go == 'true'
-        with:
-          python-version: "3.12"
-          cache: pip
-
-      - uses: actions/setup-node@v4
-        if: steps.gate.outputs.go == 'true'
-        with:
-          node-version: "22"
-
-      - name: Install
-        if: steps.gate.outputs.go == 'true'
-        run: |
-          pip install -q -r requirements.txt
-          python -m playwright install --with-deps chromium
-          npm install -g @anthropic-ai/claude-code
-
-      - name: Preview (never posts)
-        if: steps.gate.outputs.go == 'true'
-        id: preview
-        env:
-          # Runs on the Claude subscription (from `claude setup-token`). The app stops if an API key is set.
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: |
-          set +e
-          python -m worldline preview
-          echo "code=$?" >> "$GITHUB_OUTPUT"   # 0 ready, 2 no story passed the checks, else an error
-
-      - name: Save the exact files that would be posted
-        if: steps.gate.outputs.go == 'true' && steps.preview.outputs.code == '0'
-        uses: actions/upload-artifact@v4
-        with:
-          name: worldline-preview
-          path: output/
-          if-no-files-found: ignore
-          retention-days: 30
-
-      - name: Retire any older run still waiting for approval
-        if: steps.gate.outputs.go == 'true'
-        run: |
-          gh run list -R "$GITHUB_REPOSITORY" --workflow daily.yml --status waiting --json databaseId --jq '.[].databaseId' |
-          while read -r id; do
-            [ "$id" = "$GITHUB_RUN_ID" ] || gh run cancel "$id" -R "$GITHUB_REPOSITORY" || true
-          done
-
-      - name: Share the preview
-        if: always() && steps.gate.outputs.go == 'true'
-        id: share
-        run: python -m worldline cloud share --code "${{ steps.preview.outputs.code || 1 }}" --run-url "$RUN_URL"
-
-      # GitHub switches off timers in public repos after 60 days without activity. Normal days
-      # commit history.json; if main has been quiet for 14 days, commit a heartbeat instead.
-      - name: Keep the schedule alive
-        if: always() && steps.gate.outputs.go == 'true'
-        run: |
-          age=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
-          echo "last commit on main: $age days ago"
-          if [ "$age" -ge 14 ]; then
-            mkdir -p data && date -u +%FT%TZ > data/heartbeat.txt
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add data/heartbeat.txt
-            git commit -m "Heartbeat: keep the daily schedule active"
-            git pull --rebase && git push
-          fi
-          gh workflow enable daily.yml -R "$GITHUB_REPOSITORY"
-
-      - name: Fail the run if the preview failed
-        if: steps.gate.outputs.go == 'true' && steps.preview.outputs.code != '0' && steps.preview.outputs.code != '2'
-        run: exit 1
-
-  publish:
-    needs: preview
-    if: needs.preview.outputs.status == 'ready'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment: instagram   # pauses here until the reviewer approves; the token is locked until then
-    permissions:
-      contents: write        # history.json on main, preview status on gh-pages
-      actions: read
-    steps:
-      # Second lock: if the reviewer rule is ever removed, nothing posts unless AUTO_PUBLISH is "true".
-      - name: Confirm this run was approved
-        env:
-          AUTO_PUBLISH: ${{ vars.AUTO_PUBLISH }}
-        run: |
-          approved=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" \
-            --jq '[.[] | select(.state == "approved" and any(.environments[]; .name == "instagram"))] | length')
-          echo "approvals: $approved, AUTO_PUBLISH: ${AUTO_PUBLISH:-false}"
-          if [ "$approved" -lt 1 ] && [ "$AUTO_PUBLISH" != "true" ]; then
-            echo "::error::Not approved. Nothing was posted."; exit 1
-          fi
-
-      - uses: actions/checkout@v4
-        with:
-          ref: main          # the newest history.json, not the one from when the preview was made
 
       - uses: actions/setup-python@v5
         with:
@@ -161,32 +56,156 @@ jobs:
 
       - run: pip install -q -r requirements.txt
 
-      - uses: actions/download-artifact@v4   # this run's own preview, byte for byte
+      - name: Gate (is a slot open? wait for it if early)
+        if: ${{ !inputs.dry_run }}
+        id: gate
+        run: python -m worldline cloud gate
+
+      - name: Dry run slot
+        if: ${{ inputs.dry_run }}
+        id: dry
+        env:
+          SLOT: ${{ inputs.slot }}
+        run: |
+          echo "go=true" >> "$GITHUB_OUTPUT"
+          echo "slot=$(date +%F)-$SLOT" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.go == 'true' || inputs.dry_run
         with:
-          name: worldline-preview
+          node-version: "22"
+
+      - name: Install the browser and Claude Code
+        if: steps.gate.outputs.go == 'true' || inputs.dry_run
+        run: |
+          python -m playwright install --with-deps chromium
+          npm install -g @anthropic-ai/claude-code
+
+      - name: Pick, write, fact-check, design, final check (never posts)
+        if: steps.gate.outputs.go == 'true' || inputs.dry_run
+        id: preview
+        env:
+          # Runs on the Claude subscription (from `claude setup-token`). The app stops if an API key is set.
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          SLOT: ${{ steps.gate.outputs.slot || steps.dry.outputs.slot }}
+        run: |
+          set +e
+          python -m worldline preview --slot "$SLOT"
+          echo "code=$?" >> "$GITHUB_OUTPUT"   # 0 ready, 2 no story passed the checks, else an error
+
+      - name: Keep the exact files that will be posted
+        if: steps.preview.outputs.code == '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: worldline-post
+          path: output/
+          retention-days: 30
+
+  publish:
+    needs: prepare
+    if: needs.prepare.outputs.code == '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: instagram     # holds the Instagram token; only `main` may use it
+    permissions:
+      contents: write          # history.json on main, image on gh-pages, notes on state
+    outputs:
+      outcome: ${{ steps.publish.outputs.outcome }}
+      why: ${{ steps.publish.outputs.why || steps.publish.outputs.error }}
+      saved: ${{ steps.save.outputs.saved }}
+    env:
+      SLOT: ${{ needs.prepare.outputs.slot }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main            # the newest history.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -q -r requirements.txt
+
+      - uses: actions/download-artifact@v4   # this run's own files, byte for byte
+        with:
+          name: worldline-post
           path: output/
 
-      - name: Publish the approved preview
+      - name: Final check and publish
+        id: publish
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ vars.IG_USER_ID }}
-        run: python -m worldline publish --daily-only
+          AUTO_PUBLISH: ${{ vars.AUTO_PUBLISH }}   # anything but "true" means nothing is posted
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          code=0
+          python -m worldline publish --cloud --slot "$SLOT" $DRY || code=$?
+          [ "$code" = 2 ] && exit 0   # a rule said not now: not a failure
+          exit "$code"
 
       - name: Save the post history to the repo
-        if: always()
+        if: always() && !inputs.dry_run
+        id: save
         run: |
           git add data/history.json 2>/dev/null || true
-          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          if git diff --cached --quiet; then echo "no change"; echo "saved=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Record post for $(date +%F)"
+          git commit -m "Record post for $SLOT"
           for i in 1 2 3 4 5; do
-            git pull --rebase && git push && exit 0
+            git pull --rebase && git push && { echo "saved=true" >> "$GITHUB_OUTPUT"; exit 0; }
             sleep $((i * 5))
           done
-          echo "::error::Posted, but history.json could not be saved. The next run will refuse to post until it is."
+          echo "::error::Posted, but history.json could not be saved. The next run records it before posting anything."
           exit 1
 
-      - name: Update the preview page
-        if: always()
-        run: python -m worldline cloud finish
+  record:
+    needs: [prepare, publish]
+    if: always() && !inputs.dry_run && (needs.prepare.outputs.go == 'true' || needs.prepare.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write          # notes and alerts on state, status page on gh-pages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - name: Note the result, alert on failure, pause after 3 in a row
+        env:
+          SLOT: ${{ needs.prepare.outputs.slot }}
+          CODE: ${{ needs.prepare.outputs.code }}
+          OUTCOME: ${{ needs.publish.outputs.outcome }}
+          WHY: ${{ needs.publish.outputs.why || needs.prepare.outputs.error }}
+          SAVED: ${{ needs.publish.outputs.saved }}
+        run: python -m worldline cloud record
+
+  # GitHub switches off timers in public repos after 60 days without activity. Posts commit to main;
+  # if main has been quiet for 14 days (say, while paused), commit a heartbeat instead.
+  keepalive:
+    needs: [prepare, publish, record]
+    if: always() && !inputs.dry_run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .commit.committer.date)
+          age=$(( ($(date +%s) - $(date -d "$last" +%s)) / 86400 ))
+          echo "last commit on main: $age days ago"
+          if [ "$age" -ge 14 ]; then
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/contents/data/heartbeat.txt?ref=main" --jq .sha 2>/dev/null || true)
+            case "$sha" in *[!0-9a-f]*) sha="" ;; esac
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/data/heartbeat.txt" -f branch=main \
+              -f message="Heartbeat: keep the schedule active" -f content="$(date -u +%FT%TZ | base64)" \
+              ${sha:+-f sha="$sha"} > /dev/null
+          fi
+          gh workflow enable daily.yml -R "$GITHUB_REPOSITORY"

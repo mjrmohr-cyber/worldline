@@ -1,0 +1,113 @@
+"""Two slots a day: late and early starts, GMT/BST, skipped slots, spacing, never two in one slot."""
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+
+from worldline import config, slots
+
+CFG = config.load()
+
+
+def utc(text):
+    return datetime.fromisoformat(text).replace(tzinfo=timezone.utc)
+
+
+def post(slot, at):
+    return {"slot": slot, "date": slot[:10], "published_at": utc(at).isoformat()}
+
+
+def plan(at, posts=(), state=None, paused=False):
+    return slots.plan(CFG, utc(at), list(posts), state or {}, paused)
+
+
+def test_london_time_in_winter_and_summer():
+    assert slots.make(CFG, date(2026, 12, 28), "morning").start == utc("2026-12-28T07:30")
+    assert slots.make(CFG, date(2026, 12, 28), "evening").start == utc("2026-12-28T18:00")
+    assert slots.make(CFG, date(2027, 7, 1), "morning").start == utc("2027-07-01T06:30")
+    assert slots.make(CFG, date(2027, 7, 1), "evening").start == utc("2027-07-01T17:00")
+
+
+@pytest.mark.parametrize("day", ["2027-03-28", "2027-10-31"])     # the days the clocks change
+def test_clock_change_days_keep_both_slots(day):
+    m, e = (slots.make(CFG, date.fromisoformat(day), n) for n in slots.NAMES)
+    assert e.start - m.start == timedelta(hours=10, minutes=30)
+    assert m.end - m.start == timedelta(hours=5)
+
+
+def test_early_run_waits_for_its_slot():
+    p = plan("2026-12-28T05:41")
+    assert p.go and p.slot.key == "2026-12-28-morning"
+    assert p.wait_s == (105 * 60)                                  # until 07:26, a few minutes ahead of 07:30
+    p = plan("2026-12-28T13:34")
+    assert p.go and p.slot.name == "evening" and p.wait_s > 4 * 3600
+
+
+def test_late_run_goes_at_once_but_never_after_five_hours():
+    assert plan("2026-12-28T12:29") == slots.Plan(True, "2026-12-28-morning: starting now",
+                                                  slots.make(CFG, date(2026, 12, 28), "morning"), 0)
+    assert not plan("2026-12-28T12:30").go                         # morning missed: skipped, not caught up
+    assert plan("2026-12-28T22:59").slot.name == "evening"
+    assert not plan("2026-12-28T23:00").go
+    assert not plan("2026-12-28T01:00").go
+
+
+def test_one_post_per_slot():
+    done = [post("2026-12-28-morning", "2026-12-28T07:30")]
+    assert not plan("2026-12-28T08:13", done).go
+    assert plan("2026-12-28T18:13", done).go
+
+
+def test_two_a_day_at_most():
+    done = [post("2026-12-28-morning", "2026-12-28T07:30"), post("2026-12-28-evening", "2026-12-28T18:00")]
+    assert not plan("2026-12-28T18:43", done).go
+    s = slots.make(CFG, date(2026, 12, 28), "evening")
+    odd = [post("2026-12-28-morning", "2026-12-28T01:00"), {**post("2026-12-28-x", "2026-12-28T02:00")}]
+    assert "2 posts" in slots.blocked(CFG, utc("2026-12-28T18:00"), s, odd)
+
+
+def test_four_hours_between_posts():
+    # A morning post recorded unusually late pushes the evening one back; it is never squeezed in.
+    late = [post("2026-12-28-morning", "2026-12-28T16:00")]
+    p = plan("2026-12-28T18:00", late)
+    assert p.go and p.wait_s == 2 * 3600
+    too_late = [post("2026-12-28-morning", "2026-12-28T19:30")]
+    assert not plan("2026-12-28T20:00", too_late).go
+    s = slots.make(CFG, date(2026, 12, 28), "evening")
+    assert "4 hours" in slots.blocked(CFG, utc("2026-12-28T18:00"), s, [], [utc("2026-12-28T14:01")])
+    assert slots.blocked(CFG, utc("2026-12-28T18:00"), s, [], [utc("2026-12-28T14:00")]) is None
+
+
+def test_finished_or_twice_failed_slots_are_left_alone():
+    for st in slots.FINAL:
+        assert not plan("2026-12-28T08:00", state={"slots": {"2026-12-28-morning": {"status": st}}}).go
+    once = {"slots": {"2026-12-28-morning": {"status": "error", "attempts": 1}}}
+    twice = {"slots": {"2026-12-28-morning": {"status": "error", "attempts": 2}}}
+    assert plan("2026-12-28T08:00", state=once).go
+    assert not plan("2026-12-28T08:00", state=twice).go
+    assert plan("2026-12-28T18:00", state=twice).go                # the evening slot starts fresh
+
+
+def test_paused_means_no_run_at_all():
+    assert not plan("2026-12-28T08:00", paused=True).go
+
+
+def test_posts_from_before_slots_existed_are_placed_by_time():
+    old = {"date": "2026-12-27", "published_at": "2026-12-27T12:23:33+00:00"}
+    assert slots.key_of(CFG, old) == "2026-12-27-morning"
+    assert slots.key_of(CFG, {**old, "published_at": "2026-12-25T17:56:13+00:00"}) == "2026-12-25-evening"
+    p = plan("2026-12-27T17:40", [old])
+    assert p.go and p.slot.key == "2026-12-27-evening"
+
+
+def test_real_github_timer_starts_this_week_would_have_filled_most_slots():
+    """The start times GitHub actually gave from 23 to 27 December."""
+    starts = ["2026-12-24T05:55", "2026-12-24T13:42", "2026-12-24T19:39", "2026-12-25T05:49", "2026-12-25T13:34",
+              "2026-12-25T19:27", "2026-12-26T05:41", "2026-12-26T11:56", "2026-12-26T17:37", "2026-12-27T05:32",
+              "2026-12-27T12:02"]
+    posts = []
+    for s in starts:
+        p = plan(s, posts)
+        if p.go:
+            posts.append(post(p.slot.key, (utc(s) + timedelta(seconds=p.wait_s)).isoformat()[:16]))
+    assert [p["slot"][8:] for p in posts] == ["24-morning", "24-evening", "25-morning", "25-evening", "26-morning",
+                                              "26-evening", "27-morning"]

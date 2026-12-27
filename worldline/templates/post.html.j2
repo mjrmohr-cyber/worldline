@@ -172,8 +172,16 @@ window.layout = async function (opts) {
     const m = ctx.measureText('Hxg');
     const asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent;
     const b = box.getBoundingClientRect();
+    // One stroke per line: hyphenated words split the highlight into several boxes, so join them.
+    const rows = [];
     for (const r of hl.getClientRects()) {
       if (r.width < 1) continue;
+      const row = rows.find(o => Math.abs(o.top - r.top) < lh / 2);
+      if (row) { row.left = Math.min(row.left, r.left); row.right = Math.max(row.right, r.right); }
+      else rows.push({ left: r.left, right: r.right, top: r.top, height: r.height });
+    }
+    for (const r of rows) {
+      r.width = r.right - r.left;
       const baseline = r.top + asc * (r.height / (asc + desc));
       const bottom = baseline + 0.12 * fs;          // a touch below the baseline, like a real pen
       const height = 0.45 * lh;                      // bottom 45% of the line
@@ -192,6 +200,25 @@ window.layout = async function (opts) {
   chosen.footerOverflow = footer.scrollWidth > footer.clientWidth + 0.5;
   chosen.fits = true;
   return chosen;
+};
+
+// What the finished page shows, for the final check before posting.
+window.inspect = function () {
+  const text = q => document.querySelector(q).textContent;
+  const box = document.getElementById('box').getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(document.getElementById('sentence'));
+  const inBox = [...range.getClientRects()].every(r => r.width < 1 ||
+    (r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 12 && r.bottom <= box.bottom + 12));
+  const labels = [...document.querySelectorAll('.brand, .label, .tagline')].every(n => {
+    const r = n.getBoundingClientRect();
+    return r.left >= 79 && r.right <= 1012 && r.top >= 70 && r.bottom <= 1290;
+  });
+  const m = [...document.querySelectorAll('.mark')].map(n => n.getBoundingClientRect());
+  const overlap = m.some((a, i) => m.slice(i + 1).some(b =>
+    a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1));
+  return { sentence: text('#sentence'), sources: text('.sources'), category: text('.category'),
+           number: text('.dateline .label'), inside: inBox && labels, marks_overlap: overlap };
 };
 </script>
 </body>

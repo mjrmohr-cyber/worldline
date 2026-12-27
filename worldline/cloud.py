@@ -1,105 +1,124 @@
-"""CLOUD: what GitHub Actions needs around preview and publish, so no laptop is involved.
+"""CLOUD: what GitHub Actions needs around preview and publish. No laptop, no approval.
 
-After a preview, `share` puts it where a phone can open it:
-  posts/<date>-daily-<digest>.jpg   the image, at the same URL publishing will use
-  preview/index.html                a small page: image, caption, link to approve
-  preview/latest.json               machine-readable status (read by the workflow and by Claude)
-  preview/ready.json                changes only when there is something new to tell the user
-
-The publish job then posts the files from that same run, after approval.
+  gate     decide whether this run has a slot to fill, and wait for the slot if it is early
+  record   note how the slot went, update the public page, alert on failure, pause after repeated failures
+  pause / resume   the owner's switch
 """
 from __future__ import annotations
 
 import html
-import json
 import logging
-from datetime import date, datetime, timezone
-from pathlib import Path
+import subprocess
+import time
+from datetime import date, datetime, timedelta, timezone
 
-from . import hosting as gh
-from .publish import image_name
+from . import history, hosting as gh, slots, state
 
 log = logging.getLogger(__name__)
-LATEST, READY, PAGE = "preview/latest.json", "preview/ready.json", "preview/index.html"
+PAGE = "preview/index.html"
 
 
-def read_latest(hosting: dict) -> dict:
-    raw = gh.get_file(hosting, LATEST)
-    return json.loads(raw) if raw else {}
+def now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
-def _put_json(hosting: dict, path: str, data: dict) -> None:
-    gh.put_file(hosting, path, json.dumps(data, ensure_ascii=False, indent=2).encode(), f"Preview {data['date']}: {data['status']}")
+def _refresh_repo() -> None:
+    """After a long wait, pick up any post recorded meanwhile."""
+    subprocess.run(["git", "pull", "--ff-only", "-q"], check=True, timeout=120)
 
 
-def page(s: dict) -> str:
-    e = html.escape
-    body = {"ready": f'<p><a class="b" href="{e(s.get("run_url", ""))}">Review and approve on GitHub</a></p>',
-            "published": f'<p>Published: <a href="{e(s.get("permalink") or "")}">view on Instagram</a></p>',
-            "skipped": "<p>No story passed the checks today, so there is nothing to post.</p>",
-            }.get(s["status"], f'<p>Something went wrong. <a href="{e(s.get("run_url", ""))}">Open the run</a></p>')
-    if s.get("image_url"):
-        body += f'<img src="{e(s["image_url"])}" alt="{e(s.get("alt_text", ""))}"><pre>{e(s.get("caption", ""))}</pre>'
-    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>WORLDLINE preview</title>
-<style>body{{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:0 auto;padding:16px;background:#F3EFE6;color:#141414}}
-img{{width:100%;border:1px solid #ccc}}pre{{white-space:pre-wrap;font:inherit}}
-.b{{display:block;text-align:center;background:#141414;color:#F3EFE6;padding:14px;text-decoration:none}}</style>
-<h1>WORLDLINE · {e(s['date'])}</h1>{body}</html>"""
+def gate(cfg, *, sleep=time.sleep, refresh=_refresh_repo) -> slots.Plan:
+    while True:
+        posts = history.published(history.load())
+        paused = state.control(cfg.hosting)["paused"]
+        p = slots.plan(cfg, now(), posts, state.slots(cfg.hosting), paused)
+        log.info("gate: go=%s (%s)", p.go, p.why)
+        if not p.go or p.wait_s == 0:
+            return p
+        sleep(min(p.wait_s, 1800))   # look again at least every half hour: it may be paused meanwhile
+        refresh()
 
 
-def share(hosting: dict, day: date, out_dir: Path, exit_code: int, run_url: str) -> dict:
-    """Record how today's preview went. Returns the status that was written."""
-    before = read_latest(hosting)
-    s = {"date": day.isoformat(), "run_url": run_url, "updated_at": datetime.now(timezone.utc).isoformat()}
-    if exit_code == 0 and (out_dir / "meta.json").exists():
-        meta = json.loads((out_dir / "meta.json").read_text(encoding="utf-8"))
-        image = out_dir / "post.jpg"
-        s |= {"status": "ready", "number": meta["number"], "sentence": meta["sentence"],
-              "category": meta["category"], "outlets": meta["outlets"], "alt_text": meta["alt_text"],
-              "caption": (out_dir / "caption.txt").read_text(encoding="utf-8"),
-              "image_url": gh.upload(hosting, image, image_name(day.isoformat(), "daily", image))}
-    elif exit_code == 0:
-        s["status"] = "published"      # today's story already went out
-        s["permalink"] = before.get("permalink") if before.get("date") == s["date"] else None
-    elif exit_code == 2:
-        s["status"] = "skipped"
+TOKEN_SIGNS = ("code 190", "HTTP 401", "OAuth token", "authentication_error", "not signed in", "Invalid bearer",
+               "Please run /login", "API Error: 401")
+
+
+def _kind(why: str) -> str:
+    return "token" if any(t in why for t in TOKEN_SIGNS) else "failed"
+
+
+def record(cfg, slot_key: str, *, code: int | None, outcome: str, why: str, saved: bool, run_url: str) -> str:
+    """Write down how this slot went. Returns the status recorded."""
+    slot = slots.parse(cfg, slot_key) if slot_key else slots.by_clock(cfg, now())
+    s = state.slots(cfg.hosting)
+    old = s.setdefault("slots", {}).get(slot.key, {})
+    entry = {"at": now().isoformat(timespec="seconds"), "run_url": run_url, "attempts": old.get("attempts", 0)}
+    failed = False
+    if outcome == "published":
+        done = history.in_slot(history.load(), slot.key) or {}
+        entry |= {"status": "published", **{k: done.get(k) for k in ("number", "sentence", "permalink")}}
+        s["failures"] = []
+        if not saved:
+            failed, why = True, "The post is live, but the post history could not be saved. Nothing more will be posted until it is."
+    elif outcome in ("skipped", "paused", "off"):
+        entry |= {"status": outcome, "why": why}
+    elif outcome == "settled":       # an earlier unclear post was found live and recorded; try this slot again
+        entry |= {"status": "retry", "why": why}
+    elif code == 2:
+        entry |= {"status": "skipped", "why": "no story passed the checks"}
+        s["failures"] = []
     else:
-        s["status"] = "error"
-        s["attempts"] = (before.get("attempts", 0) if before.get("date") == s["date"] else 0) + 1
-    write(hosting, s, notify=True)
-    return s
+        failed = True
+        entry |= {"status": "error", "attempts": entry["attempts"] + 1, "why": why or "the run stopped early"}
+    s["slots"][slot.key] = entry
+    if failed:
+        s.setdefault("failures", []).append(entry["at"])
+
+    warning = _claude_token_warning(cfg, s)
+    state.save_slots(cfg.hosting, s, f"{slot.key}: {entry['status']}")
+
+    if failed:
+        row = state.failures_in_a_row(s, state.control(cfg.hosting))
+        text = f"{slot.key}: {why or 'the run stopped early'}"
+        if row >= cfg.schedule["failures_before_pause"]:
+            state.set_paused(cfg.hosting, True, f"{row} runs failed in a row. Last problem: {text}")
+        else:
+            state.alert(cfg.hosting, _kind(text), text, run_url)
+    elif warning:
+        state.alert(cfg.hosting, "token", warning)
+    gh.put_file(cfg.hosting, PAGE, page(cfg, s).encode(), f"Status page: {slot.key} {entry['status']}")
+    return entry["status"]
 
 
-def write(hosting: dict, s: dict, *, notify: bool) -> None:
-    gh.put_file(hosting, PAGE, page(s).encode(), f"Preview page {s['date']}")
-    _put_json(hosting, LATEST, s)
-    if notify:
-        if s["status"] == "ready":   # the message goes out on this commit: let the page go live first
-            try:
-                gh.wait_until_public(s["image_url"], timeout_s=300)
-            except gh.HostingError as ex:
-                log.warning("notifying anyway: %s", ex)
-        _put_json(hosting, READY, {k: s.get(k) for k in ("date", "status", "sentence", "run_url", "updated_at")})
+def _claude_token_warning(cfg, s: dict) -> str | None:
+    """From 30 days before the Claude token runs out, warn once a week."""
+    expires = date.fromisoformat(cfg.raw["tokens"]["claude_expires"])
+    today = now().date()
+    if today < expires - timedelta(days=30):
+        return None
+    last = s.get("token_warned")
+    if last and today - date.fromisoformat(last) < timedelta(days=7):
+        return None
+    s["token_warned"] = today.isoformat()
+    return (f"The Claude login token runs out around {expires}. Run `claude setup-token` on a computer, save it as "
+            "CLAUDE_CODE_OAUTH_TOKEN in GitHub, and update claude_expires in config.toml.")
 
 
-def finish(hosting: dict, day: date, status: str, permalink: str | None) -> None:
-    """After the publish job: mark today's preview published (or failed)."""
-    s = read_latest(hosting)
-    if s.get("date") != day.isoformat():
-        s = {"date": day.isoformat()}
-    s |= {"status": status, "permalink": permalink, "updated_at": datetime.now(timezone.utc).isoformat()}
-    write(hosting, s, notify=False)
-
-
-def summary(s: dict, hosting: dict) -> str:
-    """Markdown for the run page, so the post can be read right where it is approved."""
-    if s["status"] != "ready":
-        return f"## WORLDLINE {s['date']}: {s['status']}\n"
-    # raw.githubusercontent.com has the image at once; the Pages copy takes a minute to appear.
-    raw = (f"https://raw.githubusercontent.com/{hosting['repo']}/{hosting['branch']}/"
-           f"{hosting['folder']}/{s['image_url'].rsplit('/', 1)[-1]}")
-    quoted = "\n".join("> " + line for line in s["caption"].splitlines())
-    return (f"## WORLDLINE No. {s['number']:03d} · {s['date']}\n\n"
-            f"Approve to publish exactly this image and caption to Instagram.\n\n"
-            f"<img src=\"{raw}\" width=\"420\">\n\n{quoted}\n")
+def page(cfg, s: dict) -> str:
+    """A small public page: the last few slots and how they went."""
+    e = html.escape
+    rows = []
+    for key, r in sorted(s.get("slots", {}).items(), key=lambda kv: (kv[0][:10], slots.NAMES.index(kv[0][11:])),
+                         reverse=True)[:14]:
+        what = r["status"]
+        if r["status"] == "published":
+            what = f'<a href="{e(r.get("permalink") or "")}">No. {r.get("number") or 0:03d}</a> {e(r.get("sentence") or "")}'
+        elif r.get("why"):
+            what += f": {e(r['why'])}"
+        rows.append(f"<tr><th>{e(key[:10])}<br>{e(key[11:])}</th><td>{what}</td></tr>")
+    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>WORLDLINE status</title>
+<style>body{{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px;background:#F3EFE6;color:#141414}}
+th{{text-align:left;vertical-align:top;white-space:nowrap;padding:8px 16px 8px 0}}td{{padding:8px 0}}a{{color:#C8352B}}</style>
+<h1>WORLDLINE</h1><p>Recent posts, {e(cfg.schedule['morning'])} and {e(cfg.schedule['evening'])} London time.</p>
+<table>{''.join(rows)}</table></html>"""

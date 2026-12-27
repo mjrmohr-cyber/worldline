@@ -5,6 +5,7 @@ import re
 
 MAX_CHARS = 2200
 MAX_HASHTAGS = 5
+DISCLOSURE = "Written by AI from the reporting above."
 CORRECTIONS = "Spot an error? Tell us in the comments."
 
 
@@ -45,7 +46,7 @@ def build(sentence: str, context: str, outlets: list[str], hashtags: list[str]) 
         context.strip(),
         "",
         "Sources: " + " · ".join(outlets),
-        CORRECTIONS,
+        f"{DISCLOSURE} {CORRECTIONS}",
     ]
     if tags:
         parts += ["", " ".join(tags)]

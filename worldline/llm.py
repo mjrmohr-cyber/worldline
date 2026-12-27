@@ -125,7 +125,10 @@ def structured_call(model: str, system: str, user: str, schema: dict, *, timeout
             raise RefusedError(str(detail)[:300])
         raise ClaudeCLIError(f"claude -p failed ({out.get('subtype')}): {str(detail)[:500]}")
 
-    log.info("claude -p: %s turns, %s ms", out.get("num_turns"), out.get("duration_ms"))
+    u = out.get("usage") or {}
+    read = sum(u.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+    log.info("claude -p: %s turns, %s ms, %s tokens in, %s out", out.get("num_turns"), out.get("duration_ms"),
+             read, u.get("output_tokens"))
     data = out.get("structured_output")
     if data is None:
         data = _parse_json_text(out.get("result", ""))

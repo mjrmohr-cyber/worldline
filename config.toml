@@ -19,6 +19,27 @@ branch = "gh-pages"
 base_url = "https://mjrmohr-cyber.github.io/worldline"
 folder = "posts"
 
+[schedule]
+# Times are London wall-clock time (see [brand] timezone), so GMT/BST needs no changes.
+morning = "07:30"
+evening = "18:00"
+# A slot later than this is skipped, never caught up.
+window_hours = 5
+# Never two posts closer together than this.
+min_gap_hours = 4
+max_per_day = 2
+# GitHub's timer is erratic: a run that starts up to this early waits for its slot.
+early_wait_hours = 5
+# Start this long before the slot, so the post lands close to it.
+lead_minutes = 4
+max_attempts_per_slot = 2
+# This many failed runs in a row pauses publishing until it is resumed by hand.
+failures_before_pause = 3
+
+[tokens]
+# `claude setup-token` lasts about a year. You are warned from 30 days before. Update when you renew it.
+claude_expires = "2027-12-21"
+
 [pick]
 window_hours = 24
 min_outlets = 2

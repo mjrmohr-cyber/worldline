@@ -78,3 +78,17 @@ def test_jpeg_output(renderer, tmp_path):
     assert im.format == "JPEG" and im.size == (1080, 1350) and im.mode == "RGB"
     assert im.info.get("icc_profile")
     assert out.stat().st_size < 8 * 1024 * 1024
+
+
+def test_finished_page_reports_what_it_shows_and_highlight_is_one_stroke(renderer, tmp_path):
+    """The 24 December post had a dark mark where a hyphenated word split the highlight in two."""
+    s = ("Ukraine and European allies call for extending a 48-hour Christmas ceasefire with Russia to two weeks, "
+         "while Russia reports violations of the truce.")
+    html = render.post_html(sentence=s, highlight="48-hour Christmas ceasefire", category="Conflict", accent="#8E2B2B",
+                            number=2, day=date(2026, 12, 24), sources=["Al Jazeera", "BBC", "France 24"])
+    shown = renderer.post(html, tmp_path / "p.jpg").rendered
+    assert shown["inside"] and not shown["marks_overlap"]
+    assert " ".join(shown["sentence"].replace("\u00a0", " ").split()) == s
+    assert shown["number"] == "No. 002"
+    from worldline.check import _image_problems
+    assert _image_problems(tmp_path / "p.jpg") == []

@@ -32,6 +32,10 @@ class Config:
         return self.raw["pick"]
 
     @property
+    def schedule(self) -> dict:
+        return self.raw["schedule"]
+
+    @property
     def model(self) -> str:
         return self.raw["model"]["name"]
 

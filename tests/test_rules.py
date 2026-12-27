@@ -101,7 +101,7 @@ def test_caption_under_limit_and_format():
     assert lines[0] == S
     assert lines[1] == ""
     assert "Sources: BBC · Guardian · NPR" in lines
-    assert caption.CORRECTIONS in lines
+    assert f"{caption.DISCLOSURE} {caption.CORRECTIONS}" in lines
     assert len([w for w in c.split() if w.startswith("#")]) <= 5
     assert len(c) <= 2200
 
@@ -155,10 +155,10 @@ def test_history_numbering(tmp_path):
     p = tmp_path / "h.json"
     data = history.load(p)
     assert history.next_number(data) == 1
-    meta = {"date": "2026-12-21", "number": 1, "sentence": S, "category": "Conflict",
+    meta = {"date": "2026-12-21", "slot": "2026-12-21-morning", "number": 1, "sentence": S, "category": "Conflict",
             "outlets": ["BBC", "DW"], "links": ["x"], "vector": {"kerch": 1.0}}
     history.record_published(data, meta, "123", "https://instagram.com/p/x")
     history.save(data, p)
     data = history.load(p)
     assert history.next_number(data) == 2
-    assert history.posted_on(data, "2026-12-21")
+    assert history.in_slot(data, "2026-12-21-morning") and not history.in_slot(data, "2026-12-21-evening")

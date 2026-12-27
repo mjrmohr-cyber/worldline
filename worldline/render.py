@@ -38,6 +38,7 @@ class Fit:
     lines: int
     height: float
     footer_overflow: bool
+    rendered: dict | None = None   # what the page actually shows, read back after layout
 
 
 def date_label(d: date) -> str:
@@ -135,11 +136,12 @@ class Renderer:
                 raise OverflowError_(f"sentence needs more than {FIT['maxLines']} lines at {FIT['min']}px")
             if r["footerOverflow"]:
                 raise OverflowError_("footer sources collide with the tagline")
+            rendered = page.evaluate("window.inspect()")
             png = page.screenshot(type="png", full_page=False)
         finally:
             page.close()
         save_jpeg(png, out, (POST_W, POST_H))
-        return Fit(r["size"], r["lines"], r["height"], r["footerOverflow"])
+        return Fit(r["size"], r["lines"], r["height"], r["footerOverflow"], rendered)
 
     def static(self, html: str, out: Path, w: int, h: int) -> None:
         page = self._page(html, w, h)

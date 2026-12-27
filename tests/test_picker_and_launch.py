@@ -44,6 +44,20 @@ def test_triage_uses_model_ratings(monkeypatch):
     assert [r.story for r in queue] == [s2]
 
 
+def test_evening_never_repeats_the_mornings_event(monkeypatch):
+    seen = {}
+
+    def fake(model, system, user, schema):
+        seen["user"] = user
+        return {"stories": [{"id": 1, "significance": 5, "kind": "conflict", "repeat": True, "reason": ""},
+                            {"id": 2, "significance": 4, "kind": "economy", "repeat": False, "reason": ""}]}
+    monkeypatch.setattr(triage, "structured_call", fake)
+    s1, s2 = story("World reacts to ceasefire", ["BBC", "DW"]), story("Debt deal signed", ["BBC", "DW"])
+    queue, notes = triage.triage([s1, s2], "sonnet", 4, ["Two countries agree a ceasefire."])
+    assert "Two countries agree a ceasefire." in seen["user"]
+    assert [r.story for r in queue] == [s2] and "same event" in notes[0]
+
+
 def test_label_matches_colour():
     assert cli.category_label("World", sensitive=True) == "Conflict"
     assert cli.category_label("Climate", sensitive=True) == "Conflict"

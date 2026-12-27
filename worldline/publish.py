@@ -32,6 +32,18 @@ class PublishError(RuntimeError):
     pass
 
 
+class UnclearError(PublishError):
+    """Instagram did not say whether the post went out, and looking did not settle it."""
+
+
+class SkipSlot(RuntimeError):
+    """A rule says not to post now (paused, too late, too close). Not a failure."""
+
+    def __init__(self, why: str, outcome: str = "skipped"):
+        super().__init__(why)
+        self.outcome = outcome
+
+
 def scrub(text: str, *secrets: str | None) -> str:
     for s in secrets:
         if s:
@@ -122,6 +134,32 @@ class Instagram:
     def publish(self, container_id: str) -> str:
         return self._call("POST", f"{self.user_id}/media_publish", data={"creation_id": container_id})["id"]
 
+    def container_status(self, container_id: str) -> str | None:
+        return self._call("GET", container_id, params={"fields": "status_code"}).get("status_code")
+
+    def publish_surely(self, container_id: str, caption: str) -> str:
+        """Publish once. If the answer is lost or an error, look at Instagram instead of trying again."""
+        try:
+            return self.publish(container_id)
+        except (PublishError, KeyError) as ex:
+            log.warning("publish result unclear (%s); checking Instagram", ex)
+            first = ex
+        status = None
+        for delay in (10, 20, 40, 60):
+            self.sleep(delay)
+            try:
+                found = find_live(self.recent_media(), caption)
+                if found:
+                    log.info("the post is live after all: %s", found["id"])
+                    return found["id"]
+                status = self.container_status(container_id)
+            except PublishError as ex:
+                log.warning("could not check Instagram: %s", ex)
+                status = None
+        if status in ("FINISHED", "ERROR", "EXPIRED"):   # Instagram says this container was never published
+            raise PublishError(f"Instagram refused to publish, and nothing went live: {first}")
+        raise UnclearError(f"unclear whether the post went out (container status {status}): {first}")
+
     def permalink(self, media_id: str) -> str | None:
         try:
             return self._call("GET", media_id, params={"fields": "permalink"}).get("permalink")
@@ -132,7 +170,7 @@ class Instagram:
 
 @dataclass
 class Post:
-    kind: str          # "launch" or "daily"
+    kind: str          # "launch", "morning" or "evening"
     date: str
     image: Path
     caption: str
@@ -154,6 +192,10 @@ def image_name(day: str, kind: str, image: Path) -> str:
     return f"{day}-{kind}-{hashlib.sha256(image.read_bytes()).hexdigest()[:10]}.jpg"
 
 
+def find_live(recent: list[dict], caption_text: str) -> dict | None:
+    return next((m for m in recent if (m.get("caption") or "").strip() == caption_text.strip()), None)
+
+
 def already_on_instagram(recent: list[dict], hist: dict, caption_text: str) -> dict | None:
     """Compare Instagram itself with history.json before posting.
 
@@ -162,9 +204,9 @@ def already_on_instagram(recent: list[dict], hist: dict, caption_text: str) -> d
     never-repeat check can't be trusted, so nothing is posted.
     """
     known = {str(p.get("media_id")) for p in hist["posts"]}
-    for m in recent:
-        if (m.get("caption") or "").strip() == caption_text.strip():
-            return m
+    same = find_live(recent, caption_text)
+    if same:
+        return same
     missing = [m for m in recent if str(m["id"]) not in known and CORRECTIONS in (m.get("caption") or "")]
     if missing:
         raise PublishError("history.json is missing a post that is live on Instagram "
@@ -173,8 +215,10 @@ def already_on_instagram(recent: list[dict], hist: dict, caption_text: str) -> d
 
 
 def post_one(ig: Instagram, post: Post, hosting: dict, *, dry_run: bool,
-             upload=None, wait_public=None) -> Result:
-    """Everything for one post. With dry_run, stops right before media_publish."""
+             upload=None, wait_public=None, before_publish=None) -> Result:
+    """Everything for one post. With dry_run, stops right before media_publish.
+
+    `before_publish(container)` is the last word: it may raise SkipSlot to call the post off."""
     from . import hosting as gh
     upload = upload or gh.upload
     wait_public = wait_public or gh.wait_until_public
@@ -198,7 +242,9 @@ def post_one(ig: Instagram, post: Post, hosting: dict, *, dry_run: bool,
                  "expires on its own within 24 hours.")
         return result
 
-    result.media_id = ig.publish(container)
+    if before_publish:
+        before_publish(container)
+    result.media_id = ig.publish_surely(container, post.caption)
     result.permalink = ig.permalink(result.media_id)
     log.info("PUBLISHED %s post: media %s %s", post.kind, result.media_id, result.permalink or "")
     return result
