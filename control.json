@@ -1,6 +1,6 @@
 {
-  "paused": true,
-  "reason": "you paused it",
-  "at": "2026-12-27T15:23:37+00:00",
-  "resumed_at": null
+  "paused": false,
+  "reason": "resumed by hand",
+  "at": "2026-12-27T15:39:14+00:00",
+  "resumed_at": "2026-12-27T15:39:14+00:00"
 }
