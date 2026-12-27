@@ -100,7 +100,7 @@ def preview(cfg: config.Config, args) -> int:
 
 def _preview_candidates(cfg, candidates, renderer, html_for, out_dir, slot, number, test=False) -> int:
     from .llm import RefusedError
-    from .verify import verify
+    from .verify import verify, without_bad_context
     from .write import outlets_for, write
 
     reasons = []
@@ -108,8 +108,8 @@ def _preview_candidates(cfg, candidates, renderer, html_for, out_dir, slot, numb
         log.info("candidate (%d outlets: %s): %s", len(story.outlets), ", ".join(story.outlets), story.items[0].title)
         try:
             draft, items_used = write(story, cfg.model)
-            report = None
-            for attempt in (1, 2):
+            for attempt in (1, 2, 3):   # draft, one rewrite, then the rewrite minus any bad context line
+                report = None
                 problems = list(draft.problems)
                 if not problems:
                     # Typeset before fact-checking: a sentence that cannot fit is a rewrite, not a skip.
@@ -125,8 +125,12 @@ def _preview_candidates(cfg, candidates, renderer, html_for, out_dir, slot, numb
                 log.info("attempt %d flagged:\n  - %s", attempt, "\n  - ".join(problems))
                 if attempt == 1:
                     draft, items_used = write(story, cfg.model, feedback=problems, previous=draft)
-                else:
+                    continue
+                trimmed = without_bad_context(draft, report, items_used) if attempt == 2 else None
+                if trimmed is None:
                     raise ValueError("still flagged after one rewrite")
+                log.info("removed the unsupported context; fact-checking everything again")
+                draft = trimmed
         except (ValueError, RefusedError) as ex:
             reasons.append(f"{story.items[0].title}: {ex}")
             log.info("-> moving to next story (%s)", ex)

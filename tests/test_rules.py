@@ -162,3 +162,11 @@ def test_history_numbering(tmp_path):
     data = history.load(p)
     assert history.next_number(data) == 2
     assert history.in_slot(data, "2026-12-21-morning") and not history.in_slot(data, "2026-12-21-evening")
+
+
+def test_us_and_american_match_both_ways_but_used_is_not_us():
+    a, b = item("BBC", "The US warship is near Cuba"), item("DW", "A U.S. warship is near Cuba")
+    assert write.unsupported_terms("An American warship is near Cuba.", [a, b]) == []
+    assert write.unsupported_terms("A warship from America\u2019s navy is near Cuba.", [a, b]) == []
+    c, d = item("BBC", "A ship used by Cuba"), item("DW", "Cuba used a ship")
+    assert write.unsupported_terms("A US ship is near Cuba.", [c, d]) == ["US"]

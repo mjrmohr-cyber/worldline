@@ -26,6 +26,8 @@ Write the sentence:
 - Exactly one sentence, 18 to 30 words and at most 210 characters, present tense, active voice, ending with a full stop.
 - Cover who, what, where, and why it matters.
 - Every fact (every name, number, place, claim) must appear in items from at least 2 DIFFERENT outlets. If a detail appears in only one outlet, leave it out. Prefer the version of a figure that 2+ outlets agree on; if they disagree, use no figure.
+- Do not add background from your own knowledge, even if it is well known (e.g. that a city is a capital, or who is fighting whom), unless items from 2+ outlets state it.
+- Never mention the news outlets, the source items, or this brief itself, in the sentence or in caption_context.
 - No speculation, no judgment or loaded words (e.g. "shocking", "historic", "brutal", "landmark").
 - Politics and conflict: describe actions, not motives. Attribute contested claims ("Ukraine says…").
 - Sensitive stories (deaths, disasters, attacks, crimes): factual, restrained wording, no graphic detail; set sensitive=true.
@@ -118,6 +120,15 @@ def single_sentence(sentence: str) -> bool:
     return "?" not in s and "!" not in s
 
 
+def split_sentences(text: str) -> list[str]:
+    out, start = [], 0
+    for m in _SENT_END.finditer(text):
+        if not _ABBR.search(text[start: m.start() + 1]):
+            out.append(text[start: m.end()].strip())
+            start = m.end()
+    return [s for s in out + [text[start:].strip()] if s]
+
+
 def _term_in(term: str, text: str) -> bool:
     t = term.lower().replace("\u2019s", "").replace("'s", "")
     stem = t[: max(4, len(t) - 3)] if len(t) >= 6 else t
@@ -127,10 +138,12 @@ def _term_in(term: str, text: str) -> bool:
 _TOKEN = re.compile(r"[A-Za-zÀ-ÿ][\w\u2019'\-]*|\d[\d,.]*\d|\d")
 _SENT_END = re.compile(r"[.!?][\u2019\u201d\"']?\s+")
 # Same place, different spellings: a term matches if any of its forms is in the source.
-_ALIASES = {
-    "uk": ("uk", "britain", "british"), "us": ("us", "u.s", "america", "american"),
-    "eu": ("eu", "european union", "europe"),
-}
+# Whole words and case-sensitive, so that "used" never counts as "US".
+_UK = re.compile(r"\b(?:UK|U\.K|Britain|British)\b")
+_US = re.compile(r"\b(?:US|USA|U\.S|America|Americans?)\b")
+_EU = re.compile(r"\b(?:EU|E\.U|Europe|European)\b")
+_ALIASES = {"uk": _UK, "britain": _UK, "british": _UK,
+            "us": _US, "usa": _US, "america": _US, "american": _US, "americans": _US, "eu": _EU}
 _LONG_FORMS = [(re.compile(r"\bUnited Kingdom\b"), "UK"), (re.compile(r"\bUnited States\b"), "US"),
                (re.compile(r"\bEuropean Union\b"), "EU")]
 
@@ -184,8 +197,9 @@ def unsupported_terms(text: str, items) -> list[str]:
     proper = _source_proper_nouns(by_outlet.values())
     bad = []
     for term in fact_terms(text, proper):
-        forms = _ALIASES.get(term.lower().rstrip("."), (term,))
-        hits = sum(1 for body in by_outlet.values() if any(_term_in(f, body) for f in forms))
+        name = re.sub(r"[\u2019']s?$", "", term.lower())
+        alias = _ALIASES.get(name)
+        hits = sum(1 for body in by_outlet.values() if (alias.search(body) if alias else _term_in(term, body)))
         if hits < 2:
             bad.append(term)
     return sorted(set(bad))
