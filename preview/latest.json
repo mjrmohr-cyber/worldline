@@ -1,20 +1,16 @@
 {
-  "date": "2026-12-26",
-  "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/51944155130",
-  "updated_at": "2026-12-26T12:00:05.870832+00:00",
-  "status": "published",
-  "number": 4,
-  "sentence": "Chad’s army says a Boko Haram attack on a military patrol in the Lake Chad region killed 56 soldiers, and that more than 200 militants died.",
+  "date": "2026-12-27",
+  "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/52105568795",
+  "updated_at": "2026-12-27T12:05:00.700617+00:00",
+  "status": "ready",
+  "number": 5,
+  "sentence": "Israel carries out air strikes on Lebanon’s eastern Bekaa Valley, following an earlier Israeli operation that killed a senior commander of Hezbollah.",
   "category": "Conflict",
   "outlets": [
     "Al Jazeera",
-    "BBC",
-    "DW",
-    "France 24",
-    "Guardian"
+    "DW"
   ],
-  "alt_text": "Newsprint-style card reading: \"Chad’s army says a Boko Haram attack on a military patrol in the Lake Chad region killed 56 soldiers, and that more than 200 militants died.\"",
-  "caption": "Chad’s army says a Boko Haram attack on a military patrol in the Lake Chad region killed 56 soldiers, and that more than 200 militants died.\n\nThe army says 145 soldiers were also wounded in the attack. The soldiers were on patrol when Boko Haram fighters attacked them.\n\nSources: Al Jazeera · BBC · DW · France 24 · Guardian\nSpot an error? Tell us in the comments.\n\n#Chad #BokoHaram #LakeChad #WorldNews",
-  "image_url": "https://mjrmohr-cyber.github.io/worldline/posts/2026-12-26-daily-489ae93c3b.jpg",
-  "permalink": "https://www.instagram.com/p/DhaTVbpD-M6/"
+  "alt_text": "Newsprint-style card reading: \"Israel carries out air strikes on Lebanon's eastern Bekaa Valley, following an earlier Israeli operation that killed a senior commander of Hezbollah.\"",
+  "caption": "Israel carries out air strikes on Lebanon’s eastern Bekaa Valley, following an earlier Israeli operation that killed a senior commander of Hezbollah.\n\nThe air strikes target the Bekaa Valley in eastern Lebanon. They come after Israel killed a senior Hezbollah commander.\n\nSources: Al Jazeera · DW\nSpot an error? Tell us in the comments.\n\n#Israel #Lebanon #Hezbollah #BekaaValley #WorldNews",
+  "image_url": "https://mjrmohr-cyber.github.io/worldline/posts/2026-12-27-daily-c95df38e4d.jpg"
 }
