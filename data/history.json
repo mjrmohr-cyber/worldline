@@ -276,6 +276,68 @@
       "media_id": "17919182403287396",
       "permalink": "https://www.instagram.com/p/DhaTVbpD-M6/",
       "published_at": "2026-12-26T12:00:03.549666+00:00"
+    },
+    {
+      "status": "published",
+      "kind": "daily",
+      "date": "2026-12-27",
+      "number": 5,
+      "sentence": "Israel carries out air strikes on Lebanon’s eastern Bekaa Valley, following an earlier Israeli operation that killed a senior commander of Hezbollah.",
+      "category": "Conflict",
+      "outlets": [
+        "Al Jazeera",
+        "DW"
+      ],
+      "links": [
+        "https://www.aljazeera.com/news/2026/12/27/israel-pounds-lebanons-bekaa-after-killing-top-hezbollah-commander?traffic_source=rss",
+        "https://www.aljazeera.com/video/newsfeed/2026/12/27/israel-launches-wave-of-attacks-on-eastern-lebanons-bekaa-valley?traffic_source=rss",
+        "https://www.dw.com/en/israel-hits-east-lebanon-after-strike-kills-hezbollah-leader/a-80300556?maca=en-rss-en-all-1573-rdf"
+      ],
+      "vector": {
+        "lebanon": 0.4442064038787796,
+        "bekaa": 0.4308452833803898,
+        "israel": 0.27613283803807703,
+        "valley": 0.26939955620721534,
+        "hezboll": 0.2223460503738831,
+        "eastern": 0.22035923432630106,
+        "command": 0.14593978697216684,
+        "attack": 0.1432217343448027,
+        "hits": 0.14227364666080328,
+        "pound": 0.1383153653094507,
+        "joseph": 0.1383153653094507,
+        "aoun": 0.1383153653094507,
+        "chit": 0.12985522234122385,
+        "israeli": 0.12391553895937449,
+        "video": 0.11680400242462821,
+        "nabi": 0.11680400242462821,
+        "strike": 0.11183164748322187,
+        "east": 0.10995925703506775,
+        "leader": 0.10995925703506775,
+        "launche": 0.10754401452789261,
+        "top": 0.10690001390223251,
+        "wave": 0.10036140990191084,
+        "killing": 0.08674754046991041,
+        "carried": 0.08402910762533447,
+        "beirut": 0.08215310614889985,
+        "dangero": 0.08169128289467904,
+        "flagran": 0.08169128289467904,
+        "soverei": 0.08169128289467904,
+        "village": 0.0766945861719352,
+        "kill": 0.07626168916453864,
+        "airstri": 0.0755836839970745,
+        "telling": 0.0755836839970745,
+        "condemn": 0.0734808245156877,
+        "violati": 0.0734808245156877,
+        "evacuat": 0.06959156057257768,
+        "preside": 0.06923370351818615,
+        "capture": 0.06898632544513916,
+        "moment": 0.06898632544513916,
+        "escalat": 0.0676554115886222,
+        "senior": 0.06494370855503703
+      },
+      "media_id": "18002102021833901",
+      "permalink": "https://www.instagram.com/p/Dhc60LAozwK/",
+      "published_at": "2026-12-27T12:23:33.169686+00:00"
     }
   ]
 }
