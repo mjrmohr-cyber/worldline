@@ -1,5 +1,6 @@
 {
   "paused": true,
-  "reason": "being set up",
+  "reason": "you paused it",
+  "at": "2026-12-27T15:23:37+00:00",
   "resumed_at": null
 }
