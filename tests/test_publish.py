@@ -225,6 +225,14 @@ def test_failed_final_check_blocks_publishing(world):
     assert world.posted == []
 
 
+def test_a_dry_run_preview_can_never_be_posted(world):
+    folder = world.preview(MORNING)
+    meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+    (folder / "meta.json").write_text(json.dumps({**meta, "test": True}), encoding="utf-8")
+    assert world.cloud(MORNING) == 5 and world.posted == []
+    assert world.cloud(MORNING, "--dry-run") == 0 and world.posted == [(MORNING, True)]
+
+
 def test_cloud_never_posts_the_launch_or_another_slots_files(world):
     world.preview(MORNING)
     (world.out / "2026-12-28" / "evening").mkdir()

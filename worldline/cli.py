@@ -71,13 +71,14 @@ def preview(cfg: config.Config, args) -> int:
         return 2
 
     from .triage import triage
-    eligible, dropped = triage(candidates, cfg.model, cfg.pick["min_significance"],
+    # Dry runs may use smaller stories so the later steps get tested; publishing refuses such posts.
+    bar = cfg.pick["min_significance"] - (1 if getattr(args, "test", False) else 0)
+    eligible, dropped = triage(candidates, cfg.model, bar,
                                [p["sentence"] for p in recent if p.get("sentence")])
     for n in dropped:
         log.info(n)
     if not eligible:
-        log.warning("NO POST: no story reached significance %d/5. Skipping this slot.",
-                    cfg.pick["min_significance"])
+        log.warning("NO POST: no story reached significance %d/5. Skipping this slot.", bar)
         return 2
     for k, r in enumerate(eligible, 1):
         log.info("queue %d: %d/5 %s%s: %s", k, r.significance, r.kind,
@@ -93,10 +94,11 @@ def preview(cfg: config.Config, args) -> int:
 
     stories = [r.story for r in eligible[: cfg.pick["max_attempts"]]]
     with render.Renderer() as renderer:
-        return _preview_candidates(cfg, stories, renderer, html_for, out_dir, slot, number)
+        return _preview_candidates(cfg, stories, renderer, html_for, out_dir, slot, number,
+                                   test=getattr(args, "test", False))
 
 
-def _preview_candidates(cfg, candidates, renderer, html_for, out_dir, slot, number) -> int:
+def _preview_candidates(cfg, candidates, renderer, html_for, out_dir, slot, number, test=False) -> int:
     from .llm import RefusedError
     from .verify import verify
     from .write import outlets_for, write
@@ -142,7 +144,7 @@ def _preview_candidates(cfg, candidates, renderer, html_for, out_dir, slot, numb
         text = caption.build(draft.sentence, draft.caption_context, outlets, draft.hashtags)
         (out_dir / "caption.txt").write_text(text, encoding="utf-8")
         meta = {
-            "date": slot.day.isoformat(), "slot": slot.key, "number": number, "sentence": draft.sentence, "highlight": draft.highlight,
+            "date": slot.day.isoformat(), "slot": slot.key, "test": test, "number": number, "sentence": draft.sentence, "highlight": draft.highlight,
             "category": category_label(draft.category, draft.sensitive), "topic": draft.category,
             "sensitive": draft.sensitive, "accent": accent,
             "alt_text": draft.alt_text, "caption_context": draft.caption_context, "hashtags": draft.hashtags,
@@ -298,6 +300,8 @@ def _publish_slot(cfg: config.Config, args) -> str:
         return "published" if history.in_slot(hist, slot.key) else "settled"
 
     post = _load_post(slot)
+    if post.meta.get("test") and not dry:
+        raise publish.PublishError("this preview was made for a dry run; refusing to post it")
     log.info("%s%s: %s", "DRY RUN: " if dry else "", slot.key, post.image)
     live = publish.already_on_instagram(recent, hist, post.caption)
     if live and not dry:
@@ -446,6 +450,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="cmd")
     pv = sub.add_parser("preview", help="write output/<date>/<slot>/{post.jpg,caption.txt,meta.json}; never posts")
     pv.add_argument("--slot", help="morning, evening, or e.g. 2026-12-27-evening (default: by the clock)")
+    pv.add_argument("--test", action="store_true", help="for dry runs: also accept slightly smaller stories; can never be posted")
     pv.add_argument("--force", action="store_true", help="preview even if this slot is already published")
     rj = sub.add_parser("render", help="render design test posts from a JSON spec (no API calls)")
     rj.add_argument("spec")
