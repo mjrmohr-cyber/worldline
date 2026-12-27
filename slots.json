@@ -1,14 +1,4 @@
 {
-  "slots": {
-    "2026-12-27-evening": {
-      "at": "2026-12-27T15:26:26+00:00",
-      "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/52129936154",
-      "attempts": 1,
-      "status": "error",
-      "why": "the run stopped early"
-    }
-  },
-  "failures": [
-    "2026-12-27T15:26:26+00:00"
-  ]
+  "slots": {},
+  "failures": []
 }
