@@ -88,9 +88,10 @@ jobs:
           # Runs on the Claude subscription (from `claude setup-token`). The app stops if an API key is set.
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           SLOT: ${{ steps.gate.outputs.slot || steps.dry.outputs.slot }}
+          FORCE: ${{ inputs.dry_run && '--force' || '' }}   # a dry run may repeat a slot that is already filled
         run: |
           set +e
-          python -m worldline preview --slot "$SLOT"
+          python -m worldline preview --slot "$SLOT" $FORCE
           echo "code=$?" >> "$GITHUB_OUTPUT"   # 0 ready, 2 no story passed the checks, else an error
 
       - name: Keep the exact files that will be posted
@@ -99,6 +100,7 @@ jobs:
         with:
           name: worldline-post
           path: output/
+          if-no-files-found: error
           retention-days: 30
 
   publish:
