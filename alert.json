@@ -1,6 +1,6 @@
 {
-  "kind": "paused",
-  "message": "Publishing is paused: you paused it",
-  "run_url": "",
-  "at": "2026-12-27T15:23:38+00:00"
+  "kind": "failed",
+  "message": "2026-12-27-evening: the run stopped early",
+  "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/52129936154",
+  "at": "2026-12-27T15:26:27+00:00"
 }
