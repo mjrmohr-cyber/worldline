@@ -43,6 +43,7 @@ jobs:
       go: ${{ steps.gate.outputs.go || steps.dry.outputs.go }}
       slot: ${{ steps.gate.outputs.slot || steps.dry.outputs.slot }}
       code: ${{ steps.preview.outputs.code }}
+      ready: ${{ steps.preview.outputs.ready }}
       error: ${{ steps.preview.outputs.error || steps.gate.outputs.error }}
     steps:
       - uses: actions/checkout@v4
@@ -92,10 +93,14 @@ jobs:
         run: |
           set +e
           python -m worldline preview --slot "$SLOT" $FORCE
-          echo "code=$?" >> "$GITHUB_OUTPUT"   # 0 ready, 2 no story passed the checks, else an error
+          code=$?                               # 0 ready, 2 no story passed the checks, else an error
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          # A flag of its own: in GitHub's conditions, a step that never ran compares equal to '0'.
+          if [ "$code" = 0 ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; fi
+          exit 0
 
       - name: Keep the exact files that will be posted
-        if: steps.preview.outputs.code == '0'
+        if: steps.preview.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: worldline-post
@@ -105,7 +110,7 @@ jobs:
 
   publish:
     needs: prepare
-    if: needs.prepare.outputs.code == '0'
+    if: needs.prepare.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: instagram     # holds the Instagram token; only `main` may use it

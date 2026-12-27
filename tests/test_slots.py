@@ -111,3 +111,11 @@ def test_real_github_timer_starts_this_week_would_have_filled_most_slots():
             posts.append(post(p.slot.key, (utc(s) + timedelta(seconds=p.wait_s)).isoformat()[:16]))
     assert [p["slot"][8:] for p in posts] == ["24-morning", "24-evening", "25-morning", "25-evening", "26-morning",
                                               "26-evening", "27-morning"]
+
+
+def test_workflow_conditions_never_compare_with_zero():
+    """GitHub treats an empty value as equal to '0', so such a condition is true for steps that never ran."""
+    import re
+    text = (config.ROOT / ".github" / "workflows" / "daily.yml").read_text(encoding="utf-8")
+    assert not re.search(r"== *'?0'?", text)
+    assert text.count("outputs.ready == 'true'") == 2
