@@ -7,6 +7,15 @@
       "status": "skipped",
       "why": "no story passed the checks"
     },
+    "2026-12-28-evening": {
+      "at": "2026-12-28T17:59:26+00:00",
+      "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/52345612040",
+      "attempts": 0,
+      "status": "published",
+      "number": 7,
+      "sentence": "President Donald Trump says the United States has launched a military strike on a naval yard in Cuba and warns Cuba not to retaliate.",
+      "permalink": "https://www.instagram.com/p/DhgGApiEudR/"
+    },
     "2026-12-28-morning": {
       "at": "2026-12-28T07:29:43+00:00",
       "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/52239792202",
