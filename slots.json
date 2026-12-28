@@ -8,5 +8,75 @@
       "why": "no story passed the checks"
     }
   },
-  "failures": []
+  "failures": [],
+  "pending": {
+    "container": "18103601405214128",
+    "caption": "Chemistry professor Radomir Saičić, backed by Serbia’s student-led movement, declares victory in the presidential election, building on the movement’s October parliamentary win.\n\nThe student-backed movement had earlier won parliamentary elections. The presidential contest was subject to a boycott.\n\nSources: Al Jazeera · DW · France 24 · Guardian\nWritten by AI from the reporting above. Spot an error? Tell us in the comments.\n\n#Serbia #Elections #Saicic #WorldNews",
+    "meta": {
+      "date": "2026-12-28",
+      "slot": "2026-12-28-morning",
+      "number": 6,
+      "sentence": "Chemistry professor Radomir Saičić, backed by Serbia’s student-led movement, declares victory in the presidential election, building on the movement’s October parliamentary win.",
+      "category": "Politics",
+      "outlets": [
+        "Al Jazeera",
+        "DW",
+        "France 24",
+        "Guardian"
+      ],
+      "links": [
+        "https://www.bbc.co.uk/news/articles/cw2447qzr0vro?at_medium=RSS&at_campaign=rss",
+        "https://www.aljazeera.com/video/newsfeed/2026/12/28/serbias-saicic-set-to-win-presidential-vote?traffic_source=rss",
+        "https://www.aljazeera.com/news/2026/12/27/serbias-student-backed-saicic-projected-to-win-presidential-election?traffic_source=rss",
+        "https://www.france24.com/en/europe/20261227-polls-close-in-serbia-s-presidential-election-with-student-backed-candidate-seen-as-favorite",
+        "https://www.dw.com/en/serbia-s-student-movement-declares-victory-in-presidential-election/a-80299723?maca=en-rss-en-all-1573-rdf",
+        "https://www.theguardian.com/world/2026/dec/27/serbias-saicic-set-to-win-presidential-election-exit-polls-suggest",
+        "https://www.france24.com/en/video/20261227-inside-the-student-movement-reshaping-serbia",
+        "https://www.france24.com/en/voting-underway-in-serbia",
+        "https://www.france24.com/en/serbia-to-choose-a-president"
+      ],
+      "vector": {
+        "serbia": 0.40556261689252127,
+        "saicic": 0.3102299973010558,
+        "student": 0.2997475303975015,
+        "radomir": 0.2823287650594288,
+        "victory": 0.2657383908449124,
+        "movemen": 0.24804846925309876,
+        "declare": 0.2348180206158016,
+        "electio": 0.22806553299130544,
+        "preside": 0.18668511478592537,
+        "sai": 0.14826260312614079,
+        "list": 0.13812535438400095,
+        "vote": 0.12547900511719762,
+        "serb": 0.12184427750182392,
+        "october": 0.11279266599632583,
+        "candida": 0.11061117759750477,
+        "chemist": 0.10744297691065736,
+        "profess": 0.10096829231935538,
+        "sunday": 0.10066000621002015,
+        "parliam": 0.0984148837568947,
+        "poll": 0.0723018009404371,
+        "inside": 0.07190744578990071,
+        "politic": 0.06997902787434523,
+        "win": 0.06996368840709459,
+        "france": 0.06921340071899386,
+        "race": 0.06730563132850495,
+        "crta": 0.0637357217852877,
+        "reshapi": 0.05801447449719567,
+        "milenko": 0.05801447449719567,
+        "set": 0.057862090880923596,
+        "won": 0.057734855210553014,
+        "backed": 0.0569540805756176,
+        "ivica": 0.055056134036503786,
+        "dacic": 0.055056134036503786,
+        "bogolju": 0.055056134036503786,
+        "karic": 0.055056134036503786,
+        "swept": 0.053452673433274873,
+        "voting": 0.05289678087391673,
+        "three-w": 0.05188221736897082,
+        "newcome": 0.0496524614590936,
+        "heading": 0.047412434979590704
+      }
+    }
+  }
 }
