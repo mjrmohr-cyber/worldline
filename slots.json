@@ -6,6 +6,15 @@
       "attempts": 0,
       "status": "skipped",
       "why": "no story passed the checks"
+    },
+    "2026-12-28-morning": {
+      "at": "2026-12-28T07:29:43+00:00",
+      "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/52239792202",
+      "attempts": 0,
+      "status": "published",
+      "number": 6,
+      "sentence": "Chemistry professor Radomir Saičić, backed by Serbia’s student-led movement, declares victory in the presidential election, building on the movement’s October parliamentary win.",
+      "permalink": "https://www.instagram.com/p/Dhe98nalT_o/"
     }
   },
   "failures": [],
