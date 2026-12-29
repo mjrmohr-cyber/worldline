@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-29",
+  "at": "2026-12-29T19:31:20+00:00",
+  "ideas": [
+    {
+      "story": "An 11-year-old becomes Mongolia's top Buddhist spiritual leader.",
+      "accounts": [
+        "newshour",
+        "euronews.tv",
+        "dwnews"
+      ],
+      "job": "context",
+      "comment": "The choice is politically sensitive because China and the Dalai Lama are on opposing sides over how such Buddhist leaders are selected.",
+      "sources": [
+        "BBC",
+        "DW",
+        "Euronews",
+        "NPR",
+        "PBS"
+      ]
+    },
+    {
+      "story": "Musk, Zuckerberg and Altman face a congressional AI hearing.",
+      "accounts": [
+        "straits_times",
+        "guardian"
+      ],
+      "job": "question",
+      "comment": "What would people most like lawmakers to ask Musk, Zuckerberg and Altman about artificial intelligence?",
+      "sources": [
+        "Guardian",
+        "Straits Times"
+      ]
+    },
+    {
+      "story": "Pope Leo has a new puppy named Max.",
+      "accounts": [
+        "straits_times",
+        "newshour",
+        "bbcnews"
+      ],
+      "job": "fact",
+      "comment": "Max is a six-month-old Chow Chow who was given to Pope Leo as a gift.",
+      "sources": [
+        "BBC",
+        "PBS",
+        "Straits Times"
+      ]
+    }
+  ]
+}
