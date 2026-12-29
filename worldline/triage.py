@@ -38,6 +38,8 @@ interest (1-5): would someone scrolling stop, and send this to a friend?
 3 = interesting to people who follow the subject. 2 = routine. 1 = dull.
 Science, technology, money, culture, sport and odd-but-true stories can score as high as politics. Routine
 statements, meetings and incremental updates score low, however important the people involved.
+A story is something that happened. Give 1 for both ratings to round-ups, bulletins, previews, predictions, lists,
+explainers, opinion, reviews and photo or feature pieces with no new event.
 
 kind: choose "individual_crime_or_court" for a story about one crime, one defendant, a trial,
 sentencing or police case, however shocking, unless it is an international court or tribunal

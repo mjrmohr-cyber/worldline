@@ -124,7 +124,7 @@ def test_claude_can_only_suggest_a_listed_test_and_its_patterns_are_guesses(cfg)
     s = learn.review(cfg, None, data, START + timedelta(days=20),
                      critic=lambda best, worst, tests: {"posts": [], "patterns": ["Numbers in the hook"], "try_next": "hook=curious"})
     assert s["test"]["name"] == "hook" and next(e for e in s["log"] if "Numbers" in e["what"])["guess"]
-    assert "GUESS: Numbers in the hook" in learn.markdown(s)
+    assert "GUESS: Numbers in the hook" in learn.markdown(s) and all(e["next"] for e in s["log"])
     s = learn.review(cfg, None, data, START + timedelta(days=20), critic=lambda *a: {"patterns": [], "try_next": "format=hologram"})
     assert s["test"]["arms"][1] in cfg.raw["learning"]["options"][s["test"]["name"]]
 

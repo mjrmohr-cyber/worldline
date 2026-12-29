@@ -373,8 +373,9 @@ def review(cfg, old: dict, results: dict, today: date, *, critic=None, allowance
                 if s["test"]:
                     lines.append(f"Next test: {NAMES[s['test']['name']]}, {s['test']['arms'][1]} against {s['test']['arms'][0]}. "
                                  f"{s['test']['share']:.0%} of posts keep what works best.")
-            if s["log"] and s["test"] and not s["log"][-1]["next"]:
-                s["log"][-1]["next"] = f"Test {_says(s['test']['name'], s['test']['arms'][1])}."
+            for e in s["log"]:
+                if s["test"] and not e["next"]:
+                    e["next"] = f"Test {_says(s['test']['name'], s['test']['arms'][1])}."
         lines += _four_weeks(s, rows, today)
     if not allowance_ok:
         lines.append("The Claude allowance ran short recently, so fewer posts were made for a few days.")
