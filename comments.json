@@ -1,51 +1,36 @@
 {
   "date": "2026-12-29",
-  "at": "2026-12-29T19:31:20+00:00",
+  "at": "2026-12-29T23:21:43+00:00",
   "ideas": [
     {
-      "story": "An 11-year-old becomes Mongolia's top Buddhist spiritual leader.",
-      "accounts": [
-        "newshour",
-        "euronews.tv",
-        "dwnews"
-      ],
-      "job": "context",
-      "comment": "The choice is politically sensitive because China and the Dalai Lama are on opposing sides over how such Buddhist leaders are selected.",
-      "sources": [
-        "BBC",
-        "DW",
-        "Euronews",
-        "NPR",
-        "PBS"
-      ]
-    },
-    {
-      "story": "Musk, Zuckerberg and Altman face a congressional AI hearing.",
-      "accounts": [
-        "straits_times",
-        "guardian"
-      ],
+      "account": "guardian",
+      "link": "https://www.instagram.com/p/DhiXKSYJbHK/",
+      "kind": "post",
+      "posted_at": "2026-12-29T15:07:16+0000",
+      "about": "Rare red ruffed lemur quadruplets born in Devon",
+      "starts": "How’s this for a baby boom? Four endangered red ruffed",
       "job": "question",
-      "comment": "What would people most like lawmakers to ask Musk, Zuckerberg and Altman about artificial intelligence?",
-      "sources": [
-        "Guardian",
-        "Straits Times"
-      ]
+      "comment": "Twins are common, but these lemurs went for the full quartet. What four names would you give them? Matching set or total chaos?"
     },
     {
-      "story": "Pope Leo has a new puppy named Max.",
-      "accounts": [
-        "straits_times",
-        "newshour",
-        "bbcnews"
-      ],
-      "job": "fact",
-      "comment": "Max is a six-month-old Chow Chow who was given to Pope Leo as a gift.",
-      "sources": [
-        "BBC",
-        "PBS",
-        "Straits Times"
-      ]
+      "account": "bbcnews",
+      "link": "https://www.instagram.com/reel/Dhiq8QdhNyO/",
+      "kind": "Reel",
+      "posted_at": "2026-12-29T18:00:54+0000",
+      "about": "Romania's festive bear dance to bring good luck",
+      "starts": "The annual festival starts before Christmas and finishes on 30",
+      "job": "context",
+      "comment": "Wrapping up on 30 December is smart scheduling: evil spirits shown the door and good luck invited in, just before the new year arrives."
+    },
+    {
+      "account": "bbcnews",
+      "link": "https://www.instagram.com/p/DhiUCk1BtfT/",
+      "kind": "post",
+      "posted_at": "2026-12-29T14:40:21+0000",
+      "about": "Viewing figures for HBO's new Harry Potter series",
+      "starts": "Magical numbers. HBO's new Harry Potter TV series has reached",
+      "job": "question",
+      "comment": "With more room for detail than the eight films had, which book moment are you most hoping finally gets its full time to shine?"
     }
   ]
 }
