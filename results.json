@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-29T08:26:15+00:00",
+  "updated": "2026-12-29T17:23:36+00:00",
   "insights": false,
   "posts": {
     "18100003511268406": {
@@ -17,7 +17,7 @@
       "latest": {
         "likes": 3,
         "comments": 0,
-        "age_h": 140.3
+        "age_h": 149.3
       },
       "compare": {
         "likes": 3,
@@ -40,7 +40,7 @@
       "latest": {
         "likes": 2,
         "comments": 0,
-        "age_h": 116.1
+        "age_h": 125.1
       },
       "compare": {
         "likes": 2,
@@ -63,7 +63,7 @@
       "latest": {
         "likes": 1,
         "comments": 0,
-        "age_h": 86.5
+        "age_h": 95.5
       },
       "compare": {
         "likes": 1,
@@ -86,7 +86,7 @@
       "latest": {
         "likes": 2,
         "comments": 0,
-        "age_h": 68.4
+        "age_h": 77.4
       },
       "compare": {
         "likes": 2,
@@ -109,7 +109,12 @@
       "latest": {
         "likes": 2,
         "comments": 0,
-        "age_h": 44.0
+        "age_h": 53.0
+      },
+      "compare": {
+        "likes": 2,
+        "comments": 0,
+        "age_h": 53.0
       }
     },
     "17874470328660916": {
@@ -127,7 +132,7 @@
       "latest": {
         "likes": 2,
         "comments": 0,
-        "age_h": 24.9
+        "age_h": 33.9
       }
     },
     "18139250425897155": {
@@ -145,7 +150,28 @@
       "latest": {
         "likes": 1,
         "comments": 0,
-        "age_h": 14.5
+        "age_h": 23.4
+      }
+    },
+    "18139457596738667": {
+      "slot": "2026-12-29-morning",
+      "number": 8,
+      "hook": "Ousted leader Sheikh Hasina fails in attempt to return to Bangladesh",
+      "sentence": "Sheikh Hasina, Bangladesh’s ousted leader, fails to get back into Bangladesh in an attempted return across the border from India.",
+      "style": "single",
+      "category": "Conflict",
+      "kind_of_story": "geopolitics",
+      "war": false,
+      "experiment": {
+        "name": "cover",
+        "arm": "colour"
+      },
+      "permalink": "https://www.instagram.com/p/DhhsWWzCU84/",
+      "published_at": "2026-12-29T08:53:19.683413+00:00",
+      "latest": {
+        "likes": 2,
+        "comments": 0,
+        "age_h": 8.5
       }
     }
   },
@@ -159,7 +185,7 @@
     "lines": [
       "Followers: 3 (+0 since 2026-12-29).",
       "Reach, views, saves, shares and follows are missing: the Instagram token does not have the instagram_manage_insights permission yet. Without it the test cannot give a result.",
-      "Topics: 5 of the last 7 posts were about war.",
+      "Topics: 5 of the last 8 posts were about war.",
       "Test of cover colour (running): Too early to say: 0 and 0 posts can be compared, and at least 10 of each are needed.",
       "This test runs until 2027-01-11. After that: a question in the caption."
     ],
