@@ -1,0 +1,195 @@
+{
+  "updated": "2026-12-29T00:17:10+00:00",
+  "insights": false,
+  "posts": {
+    "18100003511268406": {
+      "slot": null,
+      "number": 1,
+      "hook": null,
+      "sentence": "US President Donald Trump says there is no immediate plan for new military action against Iran after his first meeting with Israeli Prime Minister Gadi Eisenkot in Florida.",
+      "style": null,
+      "category": "Conflict",
+      "kind_of_story": null,
+      "war": null,
+      "experiment": null,
+      "permalink": "https://www.instagram.com/p/DhSl3Q_jQaA/",
+      "published_at": "2026-12-23T12:08:01.084023+00:00",
+      "latest": {
+        "likes": 3,
+        "comments": 0,
+        "age_h": 132.2
+      },
+      "compare": {
+        "likes": 3,
+        "comments": 0,
+        "age_h": 132.2
+      }
+    },
+    "18509944117102031": {
+      "slot": null,
+      "number": 2,
+      "hook": null,
+      "sentence": "Ukraine and European allies call for extending a 48-hour Christmas ceasefire with Russia to two weeks, while Russia reports violations of the truce.",
+      "style": null,
+      "category": "Conflict",
+      "kind_of_story": null,
+      "war": null,
+      "experiment": null,
+      "permalink": "https://www.instagram.com/p/DhVLtxmkkbF/",
+      "published_at": "2026-12-24T12:17:15.578812+00:00",
+      "latest": {
+        "likes": 2,
+        "comments": 0,
+        "age_h": 108.0
+      },
+      "compare": {
+        "likes": 2,
+        "comments": 0,
+        "age_h": 108.0
+      }
+    },
+    "17964669618261196": {
+      "slot": null,
+      "number": 3,
+      "hook": null,
+      "sentence": "Trump does not rule out US military action against Cuba, saying the country cannot possess weapons that threaten United States security.",
+      "style": null,
+      "category": "Politics",
+      "kind_of_story": null,
+      "war": null,
+      "experiment": null,
+      "permalink": "https://www.instagram.com/p/DhYXSnvHUA6/",
+      "published_at": "2026-12-25T17:56:13.667063+00:00",
+      "latest": {
+        "likes": 1,
+        "comments": 0,
+        "age_h": 78.3
+      },
+      "compare": {
+        "likes": 1,
+        "comments": 0,
+        "age_h": 78.3
+      }
+    },
+    "17919182403287396": {
+      "slot": null,
+      "number": 4,
+      "hook": null,
+      "sentence": "Chad’s army says a Boko Haram attack on a military patrol in the Lake Chad region killed 56 soldiers, and that more than 200 militants died.",
+      "style": null,
+      "category": "Conflict",
+      "kind_of_story": null,
+      "war": null,
+      "experiment": null,
+      "permalink": "https://www.instagram.com/p/DhaTVbpD-M6/",
+      "published_at": "2026-12-26T12:00:03.549666+00:00",
+      "latest": {
+        "likes": 2,
+        "comments": 0,
+        "age_h": 60.3
+      },
+      "compare": {
+        "likes": 2,
+        "comments": 0,
+        "age_h": 60.3
+      }
+    },
+    "18002102021833901": {
+      "slot": null,
+      "number": 5,
+      "hook": null,
+      "sentence": "Israel carries out air strikes on Lebanon’s eastern Bekaa Valley, following an earlier Israeli operation that killed a senior commander of Hezbollah.",
+      "style": null,
+      "category": "Conflict",
+      "kind_of_story": null,
+      "war": null,
+      "experiment": null,
+      "permalink": "https://www.instagram.com/p/Dhc60LAozwK/",
+      "published_at": "2026-12-27T12:23:33.169686+00:00",
+      "latest": {
+        "likes": 2,
+        "comments": 0,
+        "age_h": 35.9
+      }
+    },
+    "17874470328660916": {
+      "slot": "2026-12-28-morning",
+      "number": 6,
+      "hook": null,
+      "sentence": "Chemistry professor Radomir Saičić, backed by Serbia’s student-led movement, declares victory in the presidential election, building on the movement’s October parliamentary win.",
+      "style": null,
+      "category": "Politics",
+      "kind_of_story": null,
+      "war": null,
+      "experiment": null,
+      "permalink": "https://www.instagram.com/p/Dhe98nalT_o/",
+      "published_at": "2026-12-28T07:29:25.060428+00:00",
+      "latest": {
+        "likes": 2,
+        "comments": 0,
+        "age_h": 16.8
+      }
+    },
+    "18139250425897155": {
+      "slot": "2026-12-28-evening",
+      "number": 7,
+      "hook": null,
+      "sentence": "President Donald Trump says the United States has launched a military strike on a naval yard in Cuba and warns Cuba not to retaliate.",
+      "style": null,
+      "category": "Conflict",
+      "kind_of_story": null,
+      "war": null,
+      "experiment": null,
+      "permalink": "https://www.instagram.com/p/DhgGApiEudR/",
+      "published_at": "2026-12-28T17:59:06.306559+00:00",
+      "latest": {
+        "likes": 1,
+        "comments": 0,
+        "age_h": 6.3
+      }
+    }
+  },
+  "followers": [
+    {
+      "date": "2026-12-29",
+      "count": 3
+    }
+  ],
+  "report": {
+    "lines": [
+      "Followers: 3 (+0 since 2026-12-29).",
+      "Reach, views, saves, shares and follows are missing: the Instagram token does not have the instagram_manage_insights permission yet. Without it the test cannot give a result.",
+      "Topics: 5 of the last 7 posts were about war.",
+      "Test of cover colour (running): Too early to say: 0 and 0 posts can be compared, and at least 10 of each are needed.",
+      "This test runs until 2027-01-11. After that: a question in the caption."
+    ],
+    "tests": [
+      {
+        "name": "cover",
+        "arms": {
+          "colour": {
+            "posts": 0,
+            "median_reach": null,
+            "shares": 0,
+            "saved": 0,
+            "follows": 0,
+            "comments": 0,
+            "likes": 0
+          },
+          "paper": {
+            "posts": 0,
+            "median_reach": null,
+            "shares": 0,
+            "saved": 0,
+            "follows": 0,
+            "comments": 0,
+            "likes": 0
+          }
+        },
+        "verdict": "too early",
+        "text": "Too early to say: 0 and 0 posts can be compared, and at least 10 of each are needed.",
+        "running": true
+      }
+    ]
+  }
+}
