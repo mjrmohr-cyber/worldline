@@ -374,6 +374,8 @@ def check(d: Draft, items, *, need: int = 2, credit: str = "", hook: str = "plai
     p += [("hook", why) for why in hook_problems(d.hook, d.highlight, d.sensitive, hook, reel)]
     if not d.carousel and not d.sub:
         p.append(("sub", "is missing"))
+    elif not d.carousel and _new_words(d.sub, d.hook) < 0.4:
+        p.append(("sub", "only repeats the hook; give the most useful fact it leaves out"))
     if not d.caption_context:
         p.append(("sentence", "caption_context is missing"))
     if d.question and (not d.question.endswith("?") or d.question.count("?") != 1):

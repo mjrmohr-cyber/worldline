@@ -49,6 +49,7 @@ def test_a_good_draft_has_no_problems():
     ({"sides": [{"who": "China", "text": "Objects."}]}, "side1"), ({"question": "Good? Bad?"}, "question"),
     ({"sensitive": True}, "question"), ({"caption_context": "A brutal bill. China objects."}, "context1"),
     ({"source_ids": [1]}, ""),
+    ({"what_head": "", "sub": "Trump will not sign the bill on chips."}, "sub"),
 ])
 def test_rules_name_the_part_to_blame(change, part):
     assert part in {p for p, _ in draft(**change).problems}
