@@ -13,7 +13,7 @@ def story(title, outlets, hours=1):
 
 
 def rated(title, sig, kind, outlets=("BBC", "DW")):
-    return triage.Rated(story(title, list(outlets)), sig, kind, "")
+    return triage.Rated(story(title, list(outlets)), sig, kind, sig)
 
 
 def test_crime_and_court_cases_are_last_resort():
@@ -21,37 +21,30 @@ def test_crime_and_court_cases_are_last_resort():
         rated("Ex-councillor jailed for life", 5, "individual_crime_or_court", ("BBC", "DW", "Guardian", "NPR")),
         rated("Strikes cut bridge to Crimea", 4, "conflict"),
         rated("G20 agrees debt relief deal", 5, "economy"),
-    ], min_significance=4)
+    ], bar=4, interest_bar=6)
     titles = [r.story.items[0].title for r in queue]
     assert titles == ["G20 agrees debt relief deal", "Strikes cut bridge to Crimea", "Ex-councillor jailed for life"]
 
 
-def test_after_a_war_story_others_go_first_but_never_below_the_bar():
-    def titles(recent, *stories):
-        return [r.story.items[0].title for r in triage.order(list(stories), 4, recent)[0]]
-    war = triage.Rated(story("Strikes hit port", ["BBC", "DW", "NPR"]), 5, "conflict", "", True)
-    deal, small = rated("Debt deal signed", 4, "economy"), rated("Local vote", 3, "geopolitics")
-    old_war, calm = {"category": "Conflict"}, {"category": "Economy", "war": False, "kind_of_story": "economy"}
-    assert titles([calm, old_war], war, deal, small) == ["Debt deal signed", "Strikes hit port"]
-    assert titles([{"war": True}, calm], war, deal) == ["Debt deal signed", "Strikes hit port"]
-    assert titles([{"war": True}, calm, calm], war, deal) == ["Strikes hit port", "Debt deal signed"]   # two others since
-    assert titles([old_war], war, small) == ["Strikes hit port"]                  # nothing else is big enough
-    climate = rated("Climate pact agreed", 4, "climate", ("BBC", "DW"))
-    assert titles([calm], deal, climate) == ["Climate pact agreed", "Debt deal signed"]
+def test_the_last_posts_subject_steps_back_but_topics_are_never_capped():
+    def titles(recent, topics="mix"):
+        return [r.story.items[0].title for r in triage.order([war, deal, planet], 3, 4, recent, topics)[0]]
+    war, deal, planet = rated("Strikes hit port", 5, "conflict"), rated("Debt deal", 4, "economy"), rated("New planet", 4, "science")
+    assert titles([{"kind_of_story": "conflict"}])[0] == "Strikes hit port"            # still much the biggest
+    assert titles([{"kind_of_story": "economy"}]) == ["Strikes hit port", "New planet", "Debt deal"]
+    assert titles([], "money_tech").index("Debt deal") < titles([], "money_tech").index("New planet")
 
 
-def test_one_war_story_a_day_at_most():
-    war, deal = triage.Rated(story("Strikes", ["BBC", "DW"]), 5, "conflict", "", True), rated("Deal", 4, "economy")
-    assert triage.limit_war([war, deal], [{"war": False}], 1) == ([war, deal], [])
-    assert triage.limit_war([war, deal], [{"war": True}], 1)[0] == [deal]
-    assert triage.limit_war([war], [{"category": "Conflict"}], 1)[0] == []      # then the slot is skipped
+def test_interesting_is_enough_and_so_is_significant():
+    ok = [triage.Rated(story("Odd but true", ["BBC", "DW"]), 2, "culture", 5), triage.Rated(story("Dry but big", ["BBC", "DW"]), 3, "economy", 1)]
+    assert len(triage.order(ok, 3, 4)[0]) == 2
 
 
 def test_nothing_big_means_skip_the_day():
     queue, notes = triage.order([
         rated("Pop star dies", 2, "culture"),
         rated("National court case", 3, "individual_crime_or_court"),
-    ], min_significance=4)
+    ], bar=4, interest_bar=6)
     assert queue == []
     assert len(notes) == 2 and all("below the bar" in n for n in notes)
 
@@ -59,9 +52,9 @@ def test_nothing_big_means_skip_the_day():
 def test_triage_uses_model_ratings(monkeypatch):
     s1, s2 = story("Local trial", ["BBC", "DW"]), story("Ceasefire agreed", ["BBC", "DW"])
     monkeypatch.setattr(triage, "structured_call", lambda *a, **k: {"stories": [
-        {"id": 1, "significance": 3, "kind": "individual_crime_or_court", "reason": ""},
-        {"id": 2, "significance": 5, "kind": "geopolitics", "reason": ""}]})
-    queue, notes = triage.triage([s1, s2], "sonnet", 4)
+        {"id": 1, "significance": 3, "repeat": False, "kind": "individual_crime_or_court", "interest": 3, "needs_two": True, "war": False},
+        {"id": 2, "significance": 5, "kind": "geopolitics", "interest": 3, "needs_two": True, "war": False}]})
+    queue, notes = triage.triage([s1, s2], "sonnet", 4, 6)
     assert [r.story for r in queue] == [s2]
 
 
@@ -70,11 +63,11 @@ def test_evening_never_repeats_the_mornings_event(monkeypatch):
 
     def fake(model, system, user, schema):
         seen["user"] = user
-        return {"stories": [{"id": 1, "significance": 5, "kind": "conflict", "repeat": True, "reason": ""},
-                            {"id": 2, "significance": 4, "kind": "economy", "repeat": False, "reason": ""}]}
+        return {"stories": [{"id": 1, "significance": 5, "kind": "conflict", "repeat": True, "interest": 3, "needs_two": True, "war": False},
+                            {"id": 2, "significance": 4, "kind": "economy", "repeat": False, "interest": 3, "needs_two": True, "war": False}]}
     monkeypatch.setattr(triage, "structured_call", fake)
     s1, s2 = story("World reacts to ceasefire", ["BBC", "DW"]), story("Debt deal signed", ["BBC", "DW"])
-    queue, notes = triage.triage([s1, s2], "sonnet", 4, [{"sentence": "Two countries agree a ceasefire."}])
+    queue, notes = triage.triage([s1, s2], "sonnet", 4, 6, [{"sentence": "Two countries agree a ceasefire."}])
     assert "Two countries agree a ceasefire." in seen["user"]
     assert [r.story for r in queue] == [s2] and "same event" in notes[0]
 

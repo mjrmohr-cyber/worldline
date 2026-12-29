@@ -1,6 +1,6 @@
 name: WORLDLINE
 
-# Two posts a day, 07:30 and 18:00 London time, with nobody in the loop.
+# One to four posts a day (two to start with), with nobody in the loop.
 #
 # GitHub's timers are best-effort: of these tries only a few a day really start, often hours off.
 # So every run asks the gate: is a slot open, is it still unfilled, is publishing paused? A run that
@@ -18,7 +18,11 @@ on:
       slot:
         description: "Dry run only: which slot"
         type: choice
-        options: [morning, evening]
+        options: [morning, midday, evening, night]
+      format:
+        description: "Dry run only: which format"
+        type: choice
+        options: [carousel, reel, single]
 
 # Only schedule and manual triggers: never pull requests, so forks can't reach secrets.
 permissions:
@@ -89,7 +93,7 @@ jobs:
           # Runs on the Claude subscription (from `claude setup-token`). The app stops if an API key is set.
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           SLOT: ${{ steps.gate.outputs.slot || steps.dry.outputs.slot }}
-          FORCE: ${{ inputs.dry_run && '--force --test' || '' }}   # may repeat a filled slot; can never be posted
+          FORCE: ${{ inputs.dry_run && format('--force --test --format {0}', inputs.format) || '' }}   # may repeat a filled slot; can never be posted
         run: |
           set +e
           python -m worldline preview --slot "$SLOT" $FORCE
@@ -217,3 +221,4 @@ jobs:
           fi
           gh workflow enable daily.yml -R "$GITHUB_REPOSITORY"
           gh workflow enable results.yml -R "$GITHUB_REPOSITORY"
+          gh workflow enable review.yml -R "$GITHUB_REPOSITORY"

@@ -1,44 +1,51 @@
 # WORLDLINE
 
-The world, in one sentence. Two Instagram posts a day at [@worldline.daily](https://www.instagram.com/worldline.daily/), made and published automatically. No laptop and no approval needed.
+The world, in one sentence. One to four Instagram posts a day at [@worldline.daily](https://www.instagram.com/worldline.daily/), made, published and improved automatically. No laptop and no approval needed.
 
-Instagram bio: `The world, in one sentence. Twice a day. Written by AI.`
+Instagram bio: `The world, in one sentence. Every day. Written by AI.`
 
 ## A normal day
 
-| Slot | Aims for (London time) | Skipped after |
-|---|---|---|
-| Morning | 07:30 | 12:30 |
-| Evening | 18:00 | 23:00 |
+| Posts a day | Slots (London time) |
+|---|---|
+| 1 | 18:00 |
+| 2 (the start) | 07:30 and 18:00 |
+| 3 | 07:30, 12:30 and 18:00 |
+| 4 | 07:30, 12:30, 18:00 and 21:30 |
 
-For each slot, GitHub gathers the news, picks a story, lists the facts that at least two outlets share, writes from those facts only, fact-checks the result, designs it, checks the finished post and publishes it. `data/history.json` is then saved back to this repo.
+A slot is skipped once it is 5 hours late, or when the next one starts.
+
+For each slot, GitHub gathers the news, picks a story, lists the facts in the reports, writes from those facts only, fact-checks the result, designs it, checks the finished post and publishes it. The post is then shared to our own Story, and `data/history.json` is saved back to this repo.
 
 GitHub's timer is erratic: it is set to try every half hour, but only a few tries a day really start. A run that is up to 5 hours early waits for its slot. A run that is late posts at once. The change between GMT and BST is handled.
 
 - Recent posts and skipped slots: <https://mjrmohr-cyber.github.io/worldline/preview/>
 - Times and limits: `[schedule]` in `config.toml`
 
-## The two styles
+## The formats
 
 - **Carousel** (4 or 5 slides): the hook, what happened, sometimes what each side says, why it matters, sources.
-- **Single image:** the same hook with one line under it. Used when a story does not have enough confirmed facts for slides.
+- **Reel** (10 to 20 seconds): the same words as moving text. Our own design and fonts only, with a silent sound track, so nothing needs a licence. Instagram takes no alt text for Reels.
+- **Single image:** the hook with one line under it. Also used when a story has too few facts for slides.
+- **Story:** a tall card (or the Reel itself), shared once after each post. If that fails, the post stands. The official API can't link a Story to the post.
 
-**Topics:** after a war story, other stories that pass the same checks go first, and there is at most one war story a day. If only a second war story qualifies, the slot is skipped. See `war_gap` and `max_war_per_day` in `config.toml`.
+**Topics:** Claude rates each story for significance and for interest (1 to 5). A story qualifies with significance 3 or interest 4. Topics are not capped, but the subject of the last post steps back a little.
 
 **News sources:** only what outlets publish in their own feeds, listed in `config.toml`. Article pages are not read, because several outlets forbid AI use of them.
 
-## The 4-week test
+## How it improves itself
 
-One thing changes at a time, and the two versions swap between mornings and evenings so neither gets the better slot.
+1. **Records.** `results.yml` reads every post at about 24 hours, 72 hours and 7 days from Instagram's official API, next to the post's features (format, topic, hook, cover, caption, hashtags, sources, time).
+2. **Reviews.** `review.yml` runs once a week, on Sunday. Posts are scored on reach (60%) and on shares, saves and follows (40%), against our own recent average at the same age. No post can count as more than 3 times the average, so one viral post can't decide anything.
+3. **Tests one thing at a time.** About half the posts use what works best, moving towards 70% as evidence grows. The rest try one other value.
+4. **Decides cautiously.** A winner needs at least 10 posts on each side, a gap that chance would produce less than 5% of the time, and a lead that survives without its best post.
+5. **Undoes mistakes.** After a change, if typical reach falls below 60% of what it was and chance is unlikely, the change is reversed and not tried again for 90 days.
+6. **Posts per day.** One more a day is tried for two weeks only while reach holds up, and dropped if it doesn't. If the Claude allowance runs short, there is one post fewer for 3 days.
 
-| Weeks | What is compared |
-|---|---|
-| 1 and 2 | Colour cover or newsprint cover |
-| 3 and 4 | A question in the caption or none (never on war or other sensitive stories) |
+It can only choose from the lists in `[learning.options]` in `config.toml`. It can't invent a setting, change a rule or edit its code. To forbid something, delete it from its list.
 
-`results.yml` reads the numbers from Instagram's official API several times a day and saves them to `results.json` on the `state` branch. Posts are compared by reach, shares, saves and follows, at the same age (2 to 7 days). There is no verdict with fewer than 10 posts of each version, or when the gap could be chance. The Sunday summary quotes the findings. Dates and limits: `[experiment]` in `config.toml`.
-
-Reach, saves, shares and follows need the `instagram_manage_insights` permission on the Instagram token.
+- What it has learned: [LEARNING.md](https://github.com/mjrmohr-cyber/worldline/blob/state/LEARNING.md). Guesses are marked GUESS.
+- Reach, views, saves, shares and follows need the `instagram_manage_insights` permission on the Instagram token. Without it nothing is changed.
 
 ## Pause and resume
 
@@ -51,11 +58,12 @@ It takes about half a minute. A post is checked against the switch moments befor
 
 Nobody reviews the posts, so if any check fails, nothing is posted. The rules are never loosened to fill a slot.
 
-- **Sources:** every fact needs at least two outlets. The writer only sees facts that pass, and a separate call checks the finished text against the reports. Agency text that two outlets share word for word counts once.
-- **Significance:** only stories rated 4 or 5 out of 5. If none passes, the slot is skipped.
+- **Sources:** deaths, attacks, crime, health, elections and accusations always need two outlets. Claude judges that, and a word list in `worldline/sourcing.py` checks the reports and the finished text again and can only be stricter. For other subjects one reputable outlet is enough, if the post names it ("BBC reports").
+- **Facts:** the writer only sees facts taken from the reports, and a separate call checks the finished text against them. Agency text that two outlets share word for word counts once.
+- **Hooks:** can be curious or playful, but must be true. Serious stories always get the plain, restrained style and no question.
 - **Repeats:** nothing from the last 7 days, including follow-ups to the morning's story.
-- **Final check:** the text fits, the wording on the image and in the caption is exactly what was fact-checked, and the sources and AI disclosure are there. It runs again on the exact files being posted.
-- **Spacing:** one post per slot, two a day, at least 4 hours apart. A missed slot is never caught up.
+- **Final check:** the text fits, the wording on the image, in the Reel and in the caption is exactly what was fact-checked, and the sources and AI disclosure are there. It runs again on the exact files being posted.
+- **Spacing:** one post per slot, never more than four a day, at least 3 hours apart. A missed slot is never caught up.
 - **Double posts:** Instagram is compared with the history before every post. If Instagram's answer to a post is lost, WORLDLINE looks at the profile instead of posting again, and settles it before posting anything else.
 - **Off switch:** nothing is posted unless the variable `AUTO_PUBLISH` is exactly `true`.
 
@@ -78,11 +86,11 @@ To go back to approving each post, add yourself as a **required reviewer** on th
 |---|---|
 | `main` | The code and the post history |
 | `gh-pages` | Post images and the status page |
-| `state` | The pause switch, slot results, alerts and post results |
+| `state` | The pause switch, slot results, alerts, post results and what has been learned |
 
 **The 60-day rule:** GitHub turns off timers in public repos after 60 days without activity. Every post commits to this repo, and after 14 quiet days a heartbeat is committed, even while paused.
 
-**Dry run:** **Actions → WORLDLINE → Run workflow** with **Dry run** ticked does everything except the final Instagram call.
+**Dry run:** **Actions → WORLDLINE → Run workflow** with **Dry run** ticked (choose a format) does everything except the final Instagram call.
 
 ## On a computer (optional)
 
@@ -99,6 +107,7 @@ copy .env.example .env
 | `publish --slot evening` | Posts that preview **immediately**. Run `git pull` first, and push `data/history.json` after. |
 | `--dry-run publish` | Everything except the final Instagram call |
 | `results --dry-run` | Shows how the posts are doing |
+| `review --dry-run --force` | Shows what the weekly review would decide |
 | `check-instagram` | Read-only check of the token and account |
 
 Tests: `python -m pytest`

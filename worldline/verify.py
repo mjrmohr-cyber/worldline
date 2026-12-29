@@ -21,7 +21,7 @@ A "why" part claims a consequence: it is supported only by items that state that
 For a "question" part, list only facts it takes for granted; if it assumes none, give no claim for it.
 
 Also list problems, each with its part: speculation, judgment or loaded words, attributing motives, graphic detail,
-a "hook" that would mislead someone who reads nothing else, or a
+a "hook" that would mislead someone who reads nothing else or that the text does not live up to, or a
 "question" that takes a side, assumes something unproven, or is in poor taste. A question is meant to invite opinions on
 an open issue: that alone, or being general, is not a problem.
 Repetition between parts, or a lack of detail, is NOT a problem here. Return an empty list when there are none.
@@ -54,17 +54,20 @@ class Report:
         return not self.flags
 
 
-def verify(draft: Draft, items, model: str, own: int | None = None) -> Report:
+def verify(draft: Draft, items, model: str, own: int | None = None, credit: str = "") -> Report:
     parts = draft.parts()
     user = (f"Source items:\n\n{source_block(items, own)}\n\nTEXT:\n" +
             "\n".join(f"{name}: {text}" for name, text in parts.items()))
+    if credit:
+        user += f"\n\nThe TEXT credits {credit} as its source. That is correct: do not list the credit itself as a claim or a problem."
+    need = 1 if credit else 2
     data = structured_call(model, SYSTEM, user, schema(list(parts)))
     flags, claims = [], []
     for c in data["claims"]:
         outlets = outlets_for(c["supporting_items"], items)
         claims.append({**c, "outlets": outlets})
-        # The 2-outlet rule is computed here, not trusted from the model.
-        if len(outlets) < 2:
+        # The outlet rule is computed here, not trusted from the model.
+        if len(outlets) < need:
             flags.append((c["part"], f"\"{c['claim']}\" is supported by {len(outlets)} outlet(s) ({', '.join(outlets) or 'none'})"))
     for name in parts:
         if name != "question" and not any(c["part"] == name for c in claims):

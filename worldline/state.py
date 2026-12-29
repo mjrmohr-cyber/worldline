@@ -2,7 +2,8 @@
 
   control.json   the pause switch
   slots.json     what happened in each slot, recent failures, and a post whose result is not yet settled
-  results.json   how each post did, and what the 4-week test shows so far (see results.py)
+  results.json   how each post did at 24 hours, 72 hours and 7 days (see results.py)
+  learning.json  the settings in use, the current test and the learning log (see learn.py)
   alert.json     written only when the owner needs to know something; Claude messages them when it changes
 
 If the pause switch cannot be read, nothing is posted.
@@ -14,7 +15,7 @@ from datetime import datetime, timezone
 
 from . import hosting as gh
 
-CONTROL, SLOTS, ALERT, RESULTS = "control.json", "slots.json", "alert.json", "results.json"
+CONTROL, SLOTS, ALERT, RESULTS, LEARNING = "control.json", "slots.json", "alert.json", "results.json", "learning.json"
 KEEP = 60
 
 
@@ -67,6 +68,15 @@ def results(hosting: dict) -> dict:
 
 def save_results(hosting: dict, data: dict) -> None:
     _write(hosting, RESULTS, data, "Record results")
+
+
+def learning(hosting: dict) -> dict | None:
+    return _read(hosting, LEARNING)
+
+
+def save_learning(hosting: dict, data: dict, log_text: str) -> None:
+    _write(hosting, LEARNING, data, "Weekly review")
+    gh.put_file(_branch(hosting), "LEARNING.md", log_text.encode(), "Learning log")
 
 
 def failures_in_a_row(s: dict, ctl: dict) -> int:

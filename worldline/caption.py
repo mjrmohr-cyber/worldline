@@ -33,6 +33,10 @@ def build_launch(outlets: list[str]) -> str:
     ])
 
 
+def sources_line(outlets: list[str]) -> str:
+    return ("Source: " if len(outlets) == 1 else "Sources: ") + " · ".join(outlets)
+
+
 def build(sentence: str, context: str, outlets: list[str], hashtags: list[str], question: str = "") -> str:
     tags: list[str] = []
     for h in hashtags:
@@ -46,7 +50,7 @@ def build(sentence: str, context: str, outlets: list[str], hashtags: list[str], 
         context.strip(),
         "",
         *([question, ""] if question else []),
-        "Sources: " + " · ".join(outlets),
+        sources_line(outlets),
         f"{DISCLOSURE} {CORRECTIONS}",
     ]
     if tags:

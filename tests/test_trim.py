@@ -95,26 +95,27 @@ def test_a_thin_slide_costs_the_slides_but_not_the_story(monkeypatch):
 
 
 class FakeRenderer:
-    def slide(self, spec, out=None):
+    def slide(self, spec, out=None, tall=False):
         if out:
             out.write_bytes(b"x")
         return {"size": 150, "fits": True, "texts": []}
 
 
-def run(monkeypatch, tmp_path, flags, war=False, day=date(2026, 12, 27), drafts=draft, slot="evening"):
+def run(monkeypatch, tmp_path, flags, war=False, drafts=draft, test=None, strict=False, **changed):
     """Drive the real loop. `flags(draft)` gives the parts the fact-check rejects."""
     seen = []
 
-    def fake_verify(d, used, model, own=None):
+    def fake_verify(d, used, model, own=None, credit=""):
         seen.append(d)
         bad = flags(d)
         return verify.Report([{"part": p, "claim": "c", "outlets": ["BBC", "DW"]} for p in d.parts()], [(p, "bad") for p in bad])
     monkeypatch.setattr(write, "write", lambda *a, **k: (drafts(), items()))
     monkeypatch.setattr(verify, "verify", fake_verify)
     monkeypatch.setattr(check, "require_ok", lambda out: None)
-    rated = triage.Rated(Story(items()), 4, "tech", "", war)
+    rated = triage.Rated(Story(items()), 4, "tech", 4, war, strict)
     cfg = config.load()
-    code = cli._preview_candidates(cfg, [rated], FakeRenderer(), tmp_path, slots.make(cfg, day, slot), 6)
+    choice = {"settings": {**cfg.raw["learning"]["defaults"], **changed}, "role": "best", "experiment": test}
+    code = cli._preview_candidates(cfg, [rated], FakeRenderer(), tmp_path, slots.make(cfg, date(2026, 12, 31), "evening"), 6, choice)
     meta = json.loads((tmp_path / "meta.json").read_text(encoding="utf-8")) if code == 0 else None
     return code, meta, seen
 
@@ -129,7 +130,7 @@ def test_an_unsupported_slide_becomes_a_single_image_checked_again(monkeypatch, 
     code, meta, seen = run(monkeypatch, tmp_path, lambda d: {"why"} if d.carousel else set())
     assert code == 0 and meta["style"] == "single" and len(meta["slides"]) == 1
     assert [d.carousel for d in seen] == [True, True, False]      # draft, rewrite, then the trimmed one in full
-    assert meta["verified"]["cover"] == "paper" and meta["verified"]["sub"]
+    assert meta["verified"]["cover"] == "colour" and meta["verified"]["sub"]
 
 
 def test_a_trimmed_post_that_still_fails_is_not_posted(monkeypatch, tmp_path):
@@ -137,21 +138,33 @@ def test_a_trimmed_post_that_still_fails_is_not_posted(monkeypatch, tmp_path):
         assert run(monkeypatch, tmp_path, flags)[0] == 2 and not (tmp_path / "meta.json").exists()
 
 
-def test_war_stories_and_the_no_question_version_have_no_question(monkeypatch, tmp_path):
-    _, meta, _ = run(monkeypatch, tmp_path, lambda d: set(), war=True)
-    assert meta["verified"]["question"] == "" and "question" not in meta["parts"]
-    phase2 = date(2027, 1, 12)
-    arms = {}
-    for slot in slots.NAMES:
-        _, meta, _ = run(monkeypatch, tmp_path, lambda d: set(), day=phase2, slot=slot)
-        arms[meta["experiment"]["arm"]] = bool(meta["verified"]["question"])
-    assert arms == {"with": True, "without": False}
-    _, meta, _ = run(monkeypatch, tmp_path, lambda d: set(), war=True, day=phase2)
-    assert meta["experiment"] is None      # nothing to compare, so it is not counted
+def test_questions_and_fair_comparisons(monkeypatch, tmp_path):
+    go = lambda **k: run(monkeypatch, tmp_path, lambda d: set(), **k)[1]
+    ask = {"name": "question", "arm": "without"}
+    assert go(war=True)["verified"]["question"] == "" and go(war=True, test=ask)["experiment"] is None
+    m = go(question="without", test=ask)
+    assert m["verified"]["question"] == "" and m["experiment"] == ask and not m["features"]["question"]
+    hook = {"name": "hook", "arm": "curious"}
+    assert go(hook="curious", test=hook)["experiment"] == hook
+    m = go(hook="curious", test=hook, strict=True)
+    assert m["experiment"] is None and m["features"]["hook_style"] == "plain"
+
+
+def test_formats_are_compared_only_on_stories_rich_enough_for_each(monkeypatch, tmp_path):
+    fmt = {"name": "format", "arm": "single"}
+    code, m, _ = run(monkeypatch, tmp_path, lambda d: set(), test=fmt, format="single")
+    assert m["style"] == "single" and m["experiment"] == fmt and m["story"] and m["features"]["format"] == "single"
+    code, m, _ = run(monkeypatch, tmp_path, lambda d: {"why"} if d.carousel else set(), test={"name": "format", "arm": "carousel"})
+    assert m["style"] == "single" and m["experiment"] is None
+
+
+def test_short_captions_and_no_hashtags(monkeypatch, tmp_path):
+    run(monkeypatch, tmp_path, lambda d: set(), hashtags="none")
+    assert "#" not in (tmp_path / "caption.txt").read_text(encoding="utf-8")
 
 
 def test_text_that_cannot_fit_is_rewritten_not_posted(monkeypatch, tmp_path):
-    def too_big(self, spec, out=None):
+    def too_big(self, spec, out=None, tall=False):
         raise render.OverflowError_("too much text")
     monkeypatch.setattr(FakeRenderer, "slide", too_big)
     code, _, seen = run(monkeypatch, tmp_path, lambda d: set())

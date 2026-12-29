@@ -1,0 +1,44 @@
+name: WORLDLINE weekly review
+
+# Looks at how the posts did, decides what to keep, change or undo within the approved lists in config.toml,
+# and writes learning.json and LEARNING.md to the state branch. Never posts, and has no Instagram token.
+# GitHub's timer is erratic, so it tries several times on Sunday (and Monday); it only runs once a week.
+on:
+  schedule:
+    - cron: "7 11-18 * * 0"
+    - cron: "7 6,12 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worldline-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write          # learning.json and LEARNING.md on state
+    env:
+      TZ: Europe/London
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install -g @anthropic-ai/claude-code
+      - name: Review the week
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: python -m worldline review

@@ -22,11 +22,14 @@ folder = "posts"
 [schedule]
 # Times are London wall-clock time (see [brand] timezone), so GMT/BST needs no changes.
 morning = "07:30"
+midday = "12:30"
 evening = "18:00"
+night = "21:30"
+# 1 post a day: evening. 2: morning and evening. 3: plus midday. 4: plus night. [learning] decides how many.
 # A slot later than this is skipped, never caught up.
 window_hours = 5
 # Never two posts closer together than this.
-min_gap_hours = 4
+min_gap_hours = 3
 max_per_day = 2
 # GitHub's timer is erratic: a run that starts up to this early waits for its slot.
 early_wait_hours = 5
@@ -36,16 +39,42 @@ max_attempts_per_slot = 2
 # This many failed runs in a row pauses publishing until it is resumed by hand.
 failures_before_pause = 3
 
-[experiment]
-# The 4-week test of the new style. One thing changes at a time; the two versions alternate between
-# mornings and evenings, so neither gets the better time of day.
-start = "2026-12-29"
-phases = [
-  { name = "cover", arms = ["colour", "paper"], days = 14 },
-  { name = "question", arms = ["with", "without"], days = 14 },
-]
-# No verdict with fewer posts than this in either version.
+[learning]
+# WORLDLINE reviews its own results every week and changes these settings by itself (see worldline/learn.py).
+# It can only pick values from the lists below. To forbid something, delete it from its list.
+start = "2026-12-30"
+per_day = 2
+per_day_range = [1, 4]
+# Share of posts that use what works best: from the first number to the second as evidence grows.
+best_share = [0.5, 0.7]
+full_evidence_posts = 80
+# No winner with fewer posts than this on either side.
 min_posts_per_arm = 10
+max_test_days = 42
+# More posts a day are only tried after this many posts with results.
+posts_before_more = 24
+# What to test first, in order. After that, whatever is left in the lists.
+queue = [["format", "reel"], ["cover", "paper"], ["hook", "curious"], ["question", "without"], ["topics", "discovery"], ["hook", "playful"]]
+
+[learning.defaults]
+format = "carousel"
+cover = "colour"
+hook = "plain"
+hook_length = "normal"
+question = "with"
+topics = "mix"
+caption = "standard"
+hashtags = "few"
+
+[learning.options]
+format = ["carousel", "reel", "single"]
+cover = ["colour", "paper", "dark"]
+hook = ["plain", "curious", "playful"]
+hook_length = ["normal", "short"]
+question = ["with", "without"]
+topics = ["mix", "discovery", "money_tech"]
+caption = ["standard", "short"]
+hashtags = ["few", "none"]
 
 [tokens]
 # `claude setup-token` lasts about a year. You are warned from 30 days before. Update when you renew it.
@@ -53,23 +82,22 @@ claude_expires = "2027-12-21"
 
 [pick]
 window_hours = 24
-min_outlets = 2
 # How similar two headlines must be (0-1, TF-IDF cosine, average linkage) to count as one event.
 cluster_threshold = 0.22
 # A candidate counts as "already posted" if it is this similar to a story published in the last N days.
 dedupe_similarity = 0.45
 dedupe_days = 7
-# How many multi-outlet stories the significance check rates each day.
-max_candidates = 40
-# Coverage at least this similar is shown to the writer as background. It never counts towards min_outlets.
+# How many stories are rated each time: those with several outlets, then those only one outlet has.
+max_candidates = 30
+max_single_outlet = 20
+# One of these is enough on its own if the post names it. Deaths, attacks, crime, health, elections and
+# accusations always need two outlets (see worldline/sourcing.py).
+reputable = ["BBC", "Guardian", "NPR", "Al Jazeera", "DW", "France 24", "Sky News", "PBS", "Euronews", "Independent", "Straits Times"]
+# Coverage at least this similar is shown to the writer as background. It never counts as a source for the story.
 related_similarity = 0.12
-# After a war story, other stories that pass the same checks go first until this many posts have passed.
-war_gap = 2
-# Never more war stories than this on one day: if nothing else passes, the slot is skipped.
-max_war_per_day = 1
-# Only stories rated at least this (1-5) are ever posted. 4 = significant international story.
-# Individual crime/court cases are tried last, and also need this rating.
-min_significance = 4
+# A story is posted if it is at least this significant (1-5), or at least this interesting.
+min_significance = 3
+min_interest = 4
 # Stop after this many stories fail the fact checks (each failure costs ~4 messages).
 max_attempts = 3
 

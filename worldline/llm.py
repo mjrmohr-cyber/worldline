@@ -40,6 +40,13 @@ class ClaudeCLIError(RuntimeError):
     pass
 
 
+class AllowanceError(ClaudeCLIError):
+    """The Claude subscription's usage limit is reached. Not a fault: post less, and try again later."""
+
+
+_LIMIT = re.compile(r"usage limit|limit reached|hit your .{0,20}limit|out of (?:extra )?usage|(?:session|weekly|5-hour) limit", re.I)
+
+
 def guard_no_api_key() -> None:
     present = [v for v in BILLING_VARS if os.environ.get(v)]
     if present:
@@ -123,6 +130,8 @@ def structured_call(model: str, system: str, user: str, schema: dict, *, timeout
         detail = out.get("result") or out.get("subtype") or proc.stderr.strip()
         if "refus" in str(detail).lower():
             raise RefusedError(str(detail)[:300])
+        if _LIMIT.search(str(detail)):
+            raise AllowanceError(f"the Claude allowance is used up for now: {str(detail)[:200]}")
         raise ClaudeCLIError(f"claude -p failed ({out.get('subtype')}): {str(detail)[:500]}")
 
     u = out.get("usage") or {}

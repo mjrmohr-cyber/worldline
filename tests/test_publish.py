@@ -219,7 +219,7 @@ def test_too_close_or_too_late_is_skipped_not_posted(world):
                           "published_at": "2026-12-28T15:00:00+00:00"})
     world.hist.write_text(json.dumps(data))
     world.preview(EVENING)
-    world.now = datetime(2026, 12, 28, 18, 30, tzinfo=timezone.utc)
+    world.now = datetime(2026, 12, 28, 17, 59, tzinfo=timezone.utc)
     assert world.cloud(EVENING) == 2
     assert world.posted == []
 
@@ -397,3 +397,31 @@ def test_changed_image_gets_a_new_url(tmp_path):
     post.images[0].write_bytes(b"\xff\xd8changed")
     _, changed = run(fake_instagram()[0], post, dry_run=True)
     assert first == same and changed != first
+
+
+def test_reel_and_story_go_through_the_official_calls(tmp_path):
+    """A Reel with its cover, then the same video as a Story. A Story that fails never harms the post."""
+    calls = []
+
+    def handler(req):
+        body = dict(httpx.QueryParams(req.content.decode())) if req.method == "POST" else {}
+        calls.append(body)
+        path = req.url.path
+        if path.endswith("/content_publishing_limit"):
+            return httpx.Response(200, json={"data": [{"quota_usage": 0, "config": {"quota_total": 100}}]})
+        if body.get("media_type") == "STORIES":
+            return httpx.Response(400, json={"error": {"message": "no stories", "code": 9}})
+        if path.endswith("/media") or path.endswith("/media_publish"):
+            return httpx.Response(200, json={"id": "C1"})
+        return httpx.Response(200, json={"status_code": "FINISHED", "permalink": "https://ig/p"})
+    ig = publish.Instagram("1", TOKEN, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    ig.sleep = lambda s: None
+    cover, film = tmp_path / "cover.jpg", tmp_path / "reel.mp4"
+    cover.write_bytes(b"a"), film.write_bytes(b"b")
+    post = publish.Post("morning", "2026-12-31", [cover], "caption", [""], {}, video=film, story=film)
+    seen = []
+    res = publish.post_one(ig, post, HOST, dry_run=False, upload=lambda h, f: ["https://x/" + n for n in f], wait_public=seen.append)
+    made = next(c for c in calls if c.get("media_type") == "REELS")
+    assert made["video_url"].endswith(".mp4") and made["cover_url"].endswith(".jpg") and "alt_text" not in made and len(seen) == 2
+    assert res.media_id and res.story_url == made["video_url"]
+    assert publish.share_story(ig, res.story_url, dry_run=False) is None

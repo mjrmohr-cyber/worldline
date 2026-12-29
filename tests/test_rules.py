@@ -134,7 +134,7 @@ def test_grouping_and_ranking():
 
 
 def test_same_story_never_posted_twice():
-    cfg = {"cluster_threshold": 0.22, "min_outlets": 2, "dedupe_similarity": 0.45, "max_candidates": 5,
+    cfg = {"cluster_threshold": 0.22, "reputable": [], "max_single_outlet": 5, "dedupe_similarity": 0.45, "max_candidates": 5,
            "related_similarity": 0.12}
     first, _ = pick.pick_candidates(_items(), cfg, [])
     top = first[0]

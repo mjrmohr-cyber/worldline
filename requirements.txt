@@ -8,3 +8,5 @@ truststore>=0.10
 # Windows has no system time-zone database; zoneinfo needs this for Europe/London.
 tzdata>=2025.1
 pytest>=8
+# ffmpeg, for Reels
+imageio-ffmpeg>=0.6

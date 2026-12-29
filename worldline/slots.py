@@ -1,8 +1,8 @@
-"""SLOTS: when a post may go out. Two slots a day, in London time, whatever the clocks are doing.
+"""SLOTS: when a post may go out. One to four slots a day, in London time, whatever the clocks are doing.
 
 Pure decisions, no network, so every rule here is covered by tests:
-  - one post per slot, at most two a day
-  - a slot that is more than `window_hours` late is skipped, never caught up
+  - one post per slot, and at most `max_per_day` (set by learn.py, never more than 4)
+  - a slot more than `window_hours` late, or overtaken by the next one, is skipped, never caught up
   - at least `min_gap_hours` between any two posts
   - GitHub's timer often fires early or late: an early run waits for its slot, a late one goes at once
 """
@@ -13,7 +13,8 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 UTC = timezone.utc
-NAMES = ("morning", "evening")
+NAMES = ("morning", "midday", "evening", "night")   # in order of the day
+IN_USE = {1: ("evening",), 2: ("morning", "evening"), 3: ("morning", "midday", "evening"), 4: NAMES}
 FINAL = {"published", "skipped", "paused", "off"}   # this slot is finished: later runs leave it alone
 
 
@@ -37,14 +38,25 @@ class Plan:
     wait_s: int = 0
 
 
+def active(cfg) -> tuple[str, ...]:
+    """The slots in use, for the number of posts a day."""
+    return IN_USE[min(4, max(1, cfg.schedule["max_per_day"]))]
+
+
 def make(cfg, day: date, name: str) -> Slot:
     if name not in NAMES:
         raise ValueError(f"unknown slot {name!r}")
     s = cfg.schedule
-    hour, minute = map(int, s[name].split(":"))
+    zone = ZoneInfo(cfg.brand["timezone"])
+
     # Build the wall-clock time in London, then do all arithmetic in UTC so GMT/BST can't distort it.
-    start = datetime(day.year, day.month, day.day, hour, minute, tzinfo=ZoneInfo(cfg.brand["timezone"])).astimezone(UTC)
-    return Slot(day, name, start, start + timedelta(hours=s["window_hours"]))
+    def at(which: str) -> datetime:
+        hour, minute = map(int, s[which].split(":"))
+        return datetime(day.year, day.month, day.day, hour, minute, tzinfo=zone).astimezone(UTC)
+    start = at(name)
+    midnight = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=zone).astimezone(UTC)
+    later = [at(n) for n in active(cfg) if NAMES.index(n) > NAMES.index(name)]
+    return Slot(day, name, start, min([start + timedelta(hours=s["window_hours"]), midnight, *later]))
 
 
 def parse(cfg, key: str) -> Slot:
@@ -56,14 +68,15 @@ def local_day(cfg, now: datetime) -> date:
     return now.astimezone(ZoneInfo(cfg.brand["timezone"])).date()
 
 
-def current(cfg, now: datetime) -> Slot | None:
-    """The slot a run starting now belongs to: from `early_wait_hours` before it until it closes."""
+def open_slots(cfg, now: datetime) -> list[Slot]:
+    """The slots a run starting now could fill: from `early_wait_hours` before each until it closes."""
     early = timedelta(hours=cfg.schedule["early_wait_hours"])
-    for name in NAMES:
-        s = make(cfg, local_day(cfg, now), name)
-        if s.start - early <= now < s.end:
-            return s
-    return None
+    today = [make(cfg, local_day(cfg, now), n) for n in active(cfg)]
+    return [s for s in today if s.start - early <= now < s.end]
+
+
+def current(cfg, now: datetime) -> Slot | None:
+    return next(iter(open_slots(cfg, now)), None)
 
 
 def by_clock(cfg, now: datetime) -> Slot:
@@ -72,7 +85,8 @@ def by_clock(cfg, now: datetime) -> Slot:
     if s:
         return s
     day = local_day(cfg, now)
-    return make(cfg, day, "morning" if now < make(cfg, day, "morning").end else "evening")
+    today = [make(cfg, day, n) for n in active(cfg)]
+    return next((x for x in today if now < x.end), today[-1])
 
 
 def key_of(cfg, post: dict) -> str | None:
@@ -84,7 +98,7 @@ def key_of(cfg, post: dict) -> str | None:
     except (KeyError, ValueError):
         return None
     day = local_day(cfg, when)
-    return f"{day.isoformat()}-{'morning' if when < make(cfg, day, 'morning').end + timedelta(minutes=30) else 'evening'}"
+    return f"{day.isoformat()}-{'morning' if when < make(cfg, day, 'morning').start + timedelta(hours=5, minutes=30) else 'evening'}"
 
 
 def _times(posts: list[dict]) -> list[datetime]:
@@ -119,9 +133,16 @@ def plan(cfg, now: datetime, posts: list[dict], state: dict, paused: bool) -> Pl
     """What a scheduled run should do: stop, wait, or go."""
     if paused:
         return Plan(False, "publishing is paused")
-    slot = current(cfg, now)
-    if slot is None:
-        return Plan(False, "no slot is open")
+    first = None
+    for slot in open_slots(cfg, now):   # a finished slot must not hide the next one
+        p = _plan_slot(cfg, now, posts, state, slot)
+        if p.go:
+            return p
+        first = first or p
+    return first or Plan(False, "no slot is open")
+
+
+def _plan_slot(cfg, now: datetime, posts: list[dict], state: dict, slot: Slot) -> Plan:
     if any(key_of(cfg, p) == slot.key for p in posts):
         return Plan(False, f"{slot.key} is already published", slot)
     seen = state.get("slots", {}).get(slot.key, {})

@@ -136,14 +136,15 @@ def upload_all(hosting: dict, files: dict[str, Path]) -> list[str]:
 
 
 def check_image_url(url: str) -> tuple[bool, str]:
-    """True when the URL answers 200 with Content-Type image/jpeg."""
+    """True when the URL answers 200 as image/jpeg (or video/mp4 for a Reel)."""
+    want = "video/mp4" if url.endswith(".mp4") else "image/jpeg"
     try:
         r = httpx.get(url, timeout=60, follow_redirects=True, headers={"Cache-Control": "no-cache"})
     except httpx.HTTPError as ex:
         return False, f"request failed: {ex}"
     ctype = r.headers.get("content-type", "").split(";")[0].strip().lower()
-    if r.status_code == 200 and ctype == "image/jpeg":
-        return True, "200 image/jpeg"
+    if r.status_code == 200 and ctype == want:
+        return True, f"200 {want}"
     return False, f"HTTP {r.status_code}, Content-Type {ctype or '(none)'}"
 
 
@@ -153,10 +154,10 @@ def wait_until_public(url: str, timeout_s: int = 600) -> None:
     while True:
         ok, detail = check_image_url(url)
         if ok:
-            log.info("image is public: %s (%s)", url, detail)
+            log.info("file is public: %s (%s)", url, detail)
             return
         if waited >= timeout_s:
-            raise HostingError(f"{url} still not serving a JPEG after {timeout_s}s ({detail})")
+            raise HostingError(f"{url} still not being served after {timeout_s}s ({detail})")
         log.info("waiting for GitHub Pages (%s); retry in %ss", detail, delay)
         time.sleep(delay)
         waited += delay

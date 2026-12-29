@@ -139,3 +139,20 @@ def test_every_accent_is_readable_with_cream():
     from worldline import config, slides
     for colour in config.load().accents.values():
         assert slides.contrast(slides.readable(colour), slides.CREAM) >= 4.5
+
+
+def test_story_card_and_reel_fit_and_pass_their_checks(tmp_path, renderer):
+    """Real renders: the tall card, and a whole Reel through ffmpeg."""
+    from worldline import check, reel, slides
+    p = {"style": "reel", "cover": "dark", "label": "Science", "accent": "#2B59C3", "outlets": ["BBC", "DW"], "hook": "A planet with two suns has been found",
+         "highlight": "two suns", "sub": "", "what_head": "Telescope spots it", "what_text": "", "sides": [], "why_head": "", "why_text": "",
+         "sentence": "s", "context": "c", "question": ""}
+    p["what_head"], p["sub"] = "", "It is about the size of Saturn."
+    for cover in ("dark", "colour", "paper"):
+        card = tmp_path / f"{cover}.jpg"
+        assert renderer.slide(slides.story_spec({**p, "cover": cover}), card, tall=True)["fits"]
+        assert check._image_problems(card, 1920) == []
+    video, cover = tmp_path / "reel.mp4", tmp_path / "cover.jpg"
+    shown = reel.make(renderer, p, video, cover)
+    assert shown["texts"] == reel.texts(p) and reel.video_problems(video, shown["seconds"]) == []
+    assert check._image_problems(cover, 1920) == [] and reel.video_problems(video, 30) != []

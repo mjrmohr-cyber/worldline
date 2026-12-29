@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from markupsafe import Markup
 
-from .caption import DISCLOSURE
+from .caption import DISCLOSURE, sources_line
 from .typography import NBSP, no_orphan
 
 CREAM = "#F3EFE6"
@@ -37,10 +37,6 @@ def readable(accent: str) -> str:
     return accent
 
 
-def sources_line(outlets: list[str]) -> str:
-    return "Sources: " + " · ".join(outlets)
-
-
 def specs(p: dict) -> list[dict]:
     """The slides, in order. `blocks` are (kind, text); `parts` are the draft's names for that text."""
     src, label = sources_line(p["outlets"]), p["label"]
@@ -50,7 +46,7 @@ def specs(p: dict) -> list[dict]:
     cover = [("hook", p["hook"])]
     if not carousel and p.get("sub"):
         cover.append(("sub", p["sub"]))
-    out = [{"name": "cover", "cls": "colour" if p["cover"] == "colour" else "", "blocks": cover, "min": 104,
+    out = [{"name": "cover", "cls": {"colour": "colour", "dark": "dark"}.get(p["cover"], ""), "blocks": cover, "min": 104,
             "right": label, "src": src, "tag": "Swipe →" if carousel else "", "parts": ["hook"]}]
     if carousel:
         out.append({"name": "what", "blocks": [("kick", "What happened"), ("big", p["what_head"]), ("sub", p["what_text"])],
@@ -61,7 +57,7 @@ def specs(p: dict) -> list[dict]:
         why = [("kick", "Why it matters"), ("big", p["why_head"])] + ([("sub", p["why_text"])] if p.get("why_text") else [])
         out.append({"name": "why", "blocks": why, "parts": ["why"]})
         out.append({"name": "sources", "cls": "dark", "src": DISCLOSURE, "parts": [""], "min": 60,
-                    "blocks": [("kick", "Sources"), *(("outlet", o) for o in p["outlets"]),
+                    "blocks": [("kick", src.split(":")[0]), *(("outlet", o) for o in p["outlets"]),
                                ("sub", CORRECTIONS), ("strong", FOLLOW)]})
         for n, s in enumerate(out[1:], 2):
             s["right"] = f"{n} / {len(out)}"
@@ -74,6 +70,12 @@ def specs(p: dict) -> list[dict]:
         said = ". ".join(t.rstrip(".") for _, t in s["blocks"]) + "."
         s["alt"] = f"WORLDLINE news card{f' {n} of {len(out)}' if len(out) > 1 else ''}. {said}"
     return out
+
+
+def story_spec(p: dict) -> dict:
+    """The Story that points to a new post: the cover again, taller, with a note that there is more on the profile."""
+    return {**specs({**p, "style": "carousel", "what_head": "", "what_text": "", "why_head": ""})[0], "name": "story",
+            "tag": "New post on our profile"}
 
 
 def texts(spec: dict) -> list[str]:

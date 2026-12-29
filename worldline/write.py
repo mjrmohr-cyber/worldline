@@ -8,6 +8,7 @@ from . import facts
 from .config import CATEGORIES
 from .llm import structured_call
 from .pick import Story
+from .sourcing import strict_words
 from .typography import smarten
 
 MAX_PER_OUTLET = 3
@@ -21,7 +22,7 @@ JUDGMENT_WORDS = {
 }
 
 SYSTEM = """You are the editor of WORLDLINE, a world news brief on Instagram.
-Voice: calm, precise, neutral, like a wire-service editor with good taste. Plain English. No opinions, no clickbait, no emoji.
+Voice: clear, lively and exact, like a good editor telling a smart friend what happened. Plain English, short words. No opinions, no emoji.
 
 You receive a numbered list of confirmed facts about one news event. Use ONLY these facts. Facts marked RELATED EVENT are
 about connected events: use them only for background, and never present two events as one.
@@ -35,7 +36,7 @@ Rules for every piece of text:
 - Sensitive stories (deaths, disasters, attacks, crimes, war): factual, restrained wording, no graphic detail; set sensitive=true.
 
 The cover:
-- hook: 5 to 12 words, at most 72 characters. The single most concrete, telling fact, as a plain statement. Never a question, never a teaser that hides the news. It must be true and fair read on its own.
+- hook: 5 to 12 words, at most 72 characters. {hook}
 - highlight: 2 or 3 consecutive words copied EXACTLY from the hook that carry the news.
 - sub: one sentence, at most 26 words, adding the most useful fact the hook leaves out.
 
@@ -47,14 +48,37 @@ The slides (a carousel). Each must add facts the cover does not have:
 - If they do not hold enough for BOTH a what slide and a why slide, set what_head, what_text, why_head and why_text to "" and sides to []. A single image is then used. That is normal: never pad, repeat yourself, or stretch a fact to fill a slide.
 
 The caption:
-- sentence: the first line. One sentence, 12 to 26 words, present tense, active voice, ending with a full stop: who, what, where. Do not copy the hook word for word.
-- caption_context: 2 to 3 short sentences that add to the sentence instead of repeating it.
+- Every part must make sense by itself: never mention "the admission" or "the decision" unless the post has said what it was.
+- sentence: the first line. Use the full names and plain words people would type into a search for this story. One sentence, 12 to 26 words, present tense, active voice, ending with a full stop: who, what, where. Do not copy the hook word for word.
+- caption_context: {context} that add to the sentence instead of repeating it.
 - question: one short, genuine, open question about the issue that people could reasonably disagree on, neutral in wording and assuming nothing the facts do not state. Use "" for sensitive stories and whenever no good question exists. Never "What do you think?".
-- hashtags: 2 or 3 plain, neutral hashtags without the # sign (e.g. Serbia, WorldNews).
+- hashtags: 2 or 3 specific, searchable hashtags (the place, the subject) without the # sign (e.g. Serbia, WorldNews).
 
 Also:
 - category: one of World, Politics, Conflict, Economy, Climate, Science, Tech, Health, Culture, Sport.
 - facts_used: the numbers of the facts you used."""
+
+HOOKS = {
+    "plain": "The single most concrete, telling fact, as a plain statement. Never a question.",
+    "curious": "Lead with the most surprising true detail, so the reader wants the next line. It may be a question only if the post answers it. "
+               "Say what the story is about, and never promise more than the facts give.",
+    "playful": "Light and conversational, with a little wit if the story invites it. A plain statement, true word for word, never mocking anyone.",
+}
+SHORT_HOOK = " For this post use at most 7 words."
+CONTEXT = {"standard": "2 to 3 short sentences", "short": "exactly 1 short sentence, for details"}
+ONE_OUTLET = """
+
+Only one outlet, {credit}, reports this, so the post must say so. This replaces the rule against mentioning outlets:
+- sentence must credit it in plain words, e.g. "..., {credit} reports." or "{credit} reports that ...".
+- Name no other outlet, and name {credit} nowhere else."""
+
+
+def system(options: dict, strict: bool, credit: str = "") -> str:
+    """The instructions for one post. Serious stories always get the plain hook."""
+    hook = HOOKS["plain" if strict else options["hook"]] + (SHORT_HOOK if options["hook_length"] == "short" else "")
+    text = SYSTEM.replace("{hook}", hook + " It must be true and fair read on its own.").replace("{context}", CONTEXT[options["caption"]])
+    return text + (ONE_OUTLET.replace("{credit}", credit) if credit else "")
+
 
 _S = {"type": "string"}
 _SIDE = {"type": "object", "properties": {"who": _S, "text": _S}, "required": ["who", "text"], "additionalProperties": False}
@@ -268,8 +292,8 @@ def _by_outlet(items) -> dict[str, str]:
     return out
 
 
-def unsupported_terms(text: str, items) -> list[str]:
-    """Terms not found in items from at least 2 different outlets."""
+def unsupported_terms(text: str, items, need: int = 2) -> list[str]:
+    """Terms not found in items from at least `need` different outlets."""
     by_outlet = _by_outlet(items)
     proper = _source_proper_nouns(by_outlet.values())
     bad = []
@@ -277,7 +301,7 @@ def unsupported_terms(text: str, items) -> list[str]:
         name = re.sub(r"[\u2019']s?$", "", term.lower())
         alias = _ALIASES.get(name)
         hits = sum(1 for body in by_outlet.values() if (alias.search(body) if alias else _term_in(term, body)))
-        if hits < 2:
+        if hits < need:
             bad.append(term)
     return sorted(set(bad))
 
@@ -289,8 +313,20 @@ def _new_words(text: str, other: str) -> float:
     return len(mine - theirs) / len(mine) if mine else 0.0
 
 
-def check(d: Draft, items) -> list[tuple[str, str]]:
+def credited(sentence: str, outlet: str) -> bool:
+    """The sentence names the outlet as the source: "BBC reports", "according to the BBC"."""
+    o = re.escape(outlet)
+    return re.search(rf"\b{o}\b[^.]{{0,20}}\b(?:reports?|reported|says|said)\b|\baccording to (?:the )?{o}\b", sentence) is not None
+
+
+def check(d: Draft, items, *, need: int = 2, credit: str = "", hook: str = "plain") -> list[tuple[str, str]]:
     p: list[tuple[str, str]] = []
+    if credit:
+        if not credited(d.sentence, credit):
+            p.append(("sentence", f"must credit the outlet, e.g. \"{credit} reports\""))
+        serious = strict_words(" ".join(d.parts().values()))
+        if d.sensitive or serious:
+            raise ValueError(f"needs two outlets, has one ({', '.join(serious) or 'sensitive'})")
     n = len(words(d.sentence))
     if not 12 <= n <= 26 + SLACK:
         p.append(("sentence", f"has {n} words; it must have 12-26"))
@@ -302,7 +338,7 @@ def check(d: Draft, items) -> list[tuple[str, str]]:
         p.append(("hook", "must have at least 5 words"))
     if len(d.hook) > 80:
         p.append(("hook", f"has {len(d.hook)} characters; it must have at most 72"))
-    if "?" in d.hook or "!" in d.hook or "…" in d.hook:
+    if ("?" in d.hook and (hook != "curious" or d.sensitive)) or "!" in d.hook or "…" in d.hook:
         p.append(("hook", "must be a plain statement"))
     if not highlight_ok(d.hook, d.highlight):
         p.append(("hook", f"highlight '{d.highlight}' must be 2-4 words copied exactly from the hook"))
@@ -334,15 +370,16 @@ def check(d: Draft, items) -> list[tuple[str, str]]:
             p.append(("why", "only repeats earlier slides; add new facts or leave the slides empty"))
     if d.category not in CATEGORIES:
         p.append(("", f"category '{d.category}' is not allowed"))
-    if len(outlets_for(d.source_ids, items)) < 2:
-        p.append(("", "sources must span at least 2 different outlets"))
+    if len(outlets_for(d.source_ids, items)) < need:
+        p.append(("", f"sources must span at least {need} different outlet(s)"))
     for part, text in d.parts().items():
         loaded = sorted({w.strip(".,;:?").lower() for w in text.split()} & JUDGMENT_WORDS)
         if loaded:
             p.append((part, f"remove judgment words: {', '.join(loaded)}"))
-        bad = unsupported_terms(text, items)
+        said = re.sub(rf"\b{re.escape(credit)}\b", "", text) if credit else text
+        bad = unsupported_terms(said, items, need)
         if bad:
-            p.append((part, f"these names/numbers are not in 2+ outlets: {', '.join(bad)}"))
+            p.append((part, f"these names/numbers are not in {need}+ outlet(s): {', '.join(bad)}"))
     return p
 
 
@@ -352,20 +389,17 @@ def as_text(problems: list[tuple[str, str]]) -> list[str]:
 
 # ---------------------------------------------------------------- the call
 
-def write(story: Story, model: str, *,
+def write(story: Story, model: str, options: dict | None = None, *, strict: bool = True,
           feedback: list[str] | None = None, previous: Draft | None = None) -> tuple[Draft, list]:
-    items = numbered_items(story)
-    if story.facts is None:   # once per story: a rewrite works from the same facts
-        story.facts = facts.shared(items, model, own_count(story, items))
-    if sum(not f["related"] for f in story.facts) < facts.FEWEST:
-        raise ValueError("too few facts are shared by 2+ outlets")
+    options = options or PLAIN
+    items = _gather_facts(story, model, strict)
     user = "Confirmed facts:\n\n" + facts.block(story.facts)
     if feedback and previous:
         user += ("\n\nYour previous draft was rejected.\n" +
                  "\n".join(f"{k}: {v}" for k, v in previous.parts().items()) +
                  "\n\nProblems:\n- " + "\n- ".join(feedback) +
                  "\n\nWrite a corrected version that fixes every problem. Drop any detail the facts do not state, and add no new ones.")
-    data = structured_call(model, SYSTEM, user, SCHEMA)
+    data = structured_call(model, system(options, strict, story.credit), user, SCHEMA)
     text = {k: smarten(data[k]) for k in ("hook", "highlight", "sub", "what_head", "what_text", "why_head", "why_text",
                                           "sentence", "caption_context", "question")}
     d = Draft(
@@ -378,8 +412,33 @@ def write(story: Story, model: str, *,
         d.question = ""
     if not d.carousel:
         d = replace(d, what_head="", what_text="", why_head="", why_text="", sides=[])
-    d.problems = check(d, items)
+    d.problems = check(d, items, need=story.need, credit=story.credit, hook="plain" if strict else options["hook"])
     return d, items
+
+
+PLAIN = {"hook": "plain", "hook_length": "normal", "caption": "standard"}
+
+
+def _gather_facts(story: Story, model: str, strict: bool) -> list:
+    """Work out the facts once per story, and return the items they came from.
+
+    Two outlets are always tried first. If they share too little and the subject allows it, the post is written from
+    the single outlet that says most, and names it."""
+    items = numbered_items(story)
+    if story.facts is None and len(story.outlets) >= 2:
+        story.facts = facts.shared(items, model, own_count(story, items))
+    enough = story.facts is not None and sum(not f["related"] for f in story.facts) >= facts.FEWEST
+    if not enough:
+        if strict or story.credit:
+            raise ValueError("too few facts are shared by 2+ outlets" if strict else "the report says too little")
+        said = lambda o: sum(len(i.title) + len(i.summary) for i in story.items if i.outlet == o)
+        story.credit = max(story.outlets, key=said)
+        story.items, story.related = [i for i in story.items if i.outlet == story.credit], []
+        items = numbered_items(story)
+        story.facts = facts.shared(items, model, len(items), need=1)
+        if len(story.facts) < facts.FEWEST:
+            raise ValueError("the report says too little")
+    return items
 
 
 def own_count(story: Story, items) -> int:

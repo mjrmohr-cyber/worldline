@@ -3,7 +3,7 @@
 @font-face{font-family:"Instrument Serif";src:url("{{fonts}}/InstrumentSerif-Italic.ttf");font-style:italic}
 @font-face{font-family:"Inter";src:url("{{fonts}}/Inter-Variable.ttf");font-weight:100 900}
 :root{--ink:#141414;--paper:#F3EFE6;--accent:{{s.accent}};--bg:var(--paper);--fg:var(--ink);--muted:#6B665C;--mark:color-mix(in srgb,var(--accent) 38%,var(--paper))}
-.dark{--bg:#141414;--fg:#F3EFE6;--muted:#A8A294}
+.dark{--bg:#141414;--fg:#F3EFE6;--muted:#A8A294;--mark:color-mix(in srgb,var(--accent) 80%,var(--ink))}
 .colour{--bg:var(--accent);--fg:#F3EFE6;--muted:#F3EFE6;--mark:rgba(20,20,20,.42)}
 *{box-sizing:border-box;margin:0}
 body{width:1080px;height:1350px;position:relative;overflow:hidden;background:var(--bg);color:var(--fg);-webkit-font-smoothing:antialiased}
@@ -23,7 +23,8 @@ body{width:1080px;height:1350px;position:relative;overflow:hidden;background:var
 .says{border-top:2px solid var(--fg);padding-top:28px}.says .sub{margin-top:18px}
 .foot{position:absolute;left:80px;right:80px;bottom:82px;padding-top:26px;border-top:1px solid var(--fg);display:flex;justify-content:space-between;align-items:baseline;gap:30px}
 .src{font:500 25px/1.3 Inter;color:var(--muted)}.tag{font:italic 400 32px/1 "Instrument Serif";white-space:nowrap}
-</style></head><body class="{{s.cls}}">
+.tall{height:1920px}.tall .mast{top:270px}.tall .body{top:400px;bottom:480px}.tall .foot{bottom:350px}
+</style></head><body class="{{s.cls}}{{' tall' if tall}}">
 <div class="mast"><div class="brand">WORLDLINE</div><div class="cat" data-t>{{s.right}}</div></div>
 <div class="body" id="b">{{body}}</div>
 <div class="foot"><div class="src" data-t>{{s.src}}</div>{% if s.tag %}<div class="tag" data-t>{{s.tag}}</div>{% endif %}</div>
@@ -33,7 +34,7 @@ window.fit=min=>{const b=document.getElementById('b'),hs=[...b.querySelectorAll(
 const over=()=>b.scrollWidth>b.clientWidth+1||hs.some(h=>h.scrollWidth>h.clientWidth+1)||[...b.children].reduce((a,c)=>a+c.offsetHeight+44,-44)>b.clientHeight;
 while(over()&&s-2>=min){s-=2;hs.forEach(h=>h.style.fontSize=s+'px')}
 const ts=[...document.querySelectorAll('[data-t],.brand')];
-const inside=ts.every(n=>{const r=document.createRange();r.selectNodeContents(n);return [...r.getClientRects()].every(q=>q.width<1||(q.left>=66&&q.right<=1014&&q.top>=66&&q.bottom<=1284))});
+const inside=ts.every(n=>{const r=document.createRange();r.selectNodeContents(n);return [...r.getClientRects()].every(q=>q.width<1||(q.left>=66&&q.right<=1014&&q.top>={{250 if tall else 66}}&&q.bottom<={{1600 if tall else 1284}}))});
 const f=document.querySelector('.foot');
 return{size:s,fits:!over()&&inside&&f.scrollWidth<=f.clientWidth+1,texts:[...document.querySelectorAll('[data-t]')].map(n=>n.textContent)}}
 </script></body></html>

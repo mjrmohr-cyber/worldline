@@ -19,6 +19,7 @@ from .typography import NBSP, no_orphan
 TEMPLATES = Path(__file__).parent / "templates"
 FONTS = ROOT / "assets" / "fonts"
 POST_W, POST_H = 1080, 1350
+STORY_H = 1920
 SCALE = 2
 FIT = {"max": 96, "min": 64, "step": 2, "maxLines": 7,
        "valign": os.environ.get("WORLDLINE_VALIGN", "center")}
@@ -84,10 +85,10 @@ def keep_names_whole(line: str) -> str:
     return (NBSP + "· ").join(name.replace(" ", NBSP) for name in line.split(" · ")) if " · " in line else line
 
 
-def slide_html(spec: dict) -> str:
+def slide_html(spec: dict, tall: bool = False) -> str:
     from . import slides
     return _env.get_template("slide.html.j2").render(
-        fonts=FONTS.as_uri(), s=spec | {"src": keep_names_whole(spec["src"])}, body=slides.body(spec, lambda t, h: Markup(sentence_markup(t, h)), _esc))
+        fonts=FONTS.as_uri(), tall=tall, s=spec | {"src": keep_names_whole(spec["src"])}, body=slides.body(spec, lambda t, h: Markup(sentence_markup(t, h)), _esc))
 
 
 def _srgb_profile() -> bytes:
@@ -121,8 +122,8 @@ class Renderer:
         self._pw.stop()
         self._tmp.cleanup()
 
-    def _page(self, html: str, w: int, h: int):
-        page = self._browser.new_page(viewport={"width": w, "height": h}, device_scale_factor=SCALE)
+    def _page(self, html: str, w: int, h: int, scale: int = SCALE):
+        page = self._browser.new_page(viewport={"width": w, "height": h}, device_scale_factor=scale)
         f = Path(self._tmp.name) / "page.html"
         f.write_text(html, encoding="utf-8")
         page.goto(f.as_uri())
@@ -154,15 +155,16 @@ class Renderer:
         save_jpeg(png, out, (POST_W, POST_H))
         return Fit(r["size"], r["lines"], r["height"], r["footerOverflow"], rendered)
 
-    def slide(self, spec: dict, out: Path | None = None) -> dict:
-        """Lay out one slide; save it if `out` is given. Returns the size used and the text the page shows."""
-        page = self._page(slide_html(spec), POST_W, POST_H)
+    def slide(self, spec: dict, out: Path | None = None, tall: bool = False) -> dict:
+        """Lay out one slide (`tall`: a 9:16 Story); save it if `out` is given. Returns the size used and the text the page shows."""
+        h = STORY_H if tall else POST_H
+        page = self._page(slide_html(spec, tall), POST_W, h)
         try:
             r = page.evaluate("min => window.fit(min)", spec["min"])
             if not r["fits"]:
                 raise OverflowError_(f"the {spec['name']} slide has too much text to fit")
             if out:
-                save_jpeg(page.screenshot(type="png", full_page=False), out, (POST_W, POST_H))
+                save_jpeg(page.screenshot(type="png", full_page=False), out, (POST_W, h))
         finally:
             page.close()
         return r

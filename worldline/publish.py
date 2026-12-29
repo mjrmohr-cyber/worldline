@@ -1,13 +1,16 @@
-"""PUBLISH: post one image or carousel to Instagram (Instagram API with Unified Login, graph.facebook.com).
+"""PUBLISH: post one image, carousel or Reel to Instagram (Instagram API with Unified Login, graph.facebook.com).
 
 Flow, per Meta's content-publishing docs (checked against v27.0, Dec 2026):
   1. GET  /<IG_ID>/content_publishing_limit   stop if the 24h quota is used up
   2. upload the JPEGs to GitHub Pages and wait until each answers 200 image/jpeg
   3. POST /<IG_ID>/media                      image_url, caption, alt_text -> container id
        (carousel: one container per slide with is_carousel_item, then a CAROUSEL container holding them)
+       (Reel: media_type REELS with video_url and cover_url; Instagram takes no alt text for Reels)
   4. GET  /<container_id>?fields=status_code  until FINISHED (timeout, backoff)
   5. POST /<IG_ID>/media_publish              creation_id -> media id   (skipped by --dry-run)
   6. GET  /<media_id>?fields=permalink        and record it in data/history.json
+
+A Story pointing to the post is shared afterwards. It is an extra: if it fails, the post stands and it is not retried.
 
 Tokens never appear in logs: they go in the Authorization header, and any error text is
 scrubbed of the token before it is shown.
@@ -120,6 +123,14 @@ class Instagram:
         return self._call("POST", f"{self.user_id}/media",
                           data={"media_type": "CAROUSEL", "children": ",".join(slides), "caption": caption})["id"]
 
+    def create_reel(self, video_url: str, cover_url: str, caption: str) -> str:
+        return self._call("POST", f"{self.user_id}/media", data={"media_type": "REELS", "video_url": video_url, "cover_url": cover_url,
+                                                                 "caption": caption, "share_to_feed": "true"})["id"]
+
+    def create_story(self, url: str) -> str:
+        kind = "video_url" if url.endswith(".mp4") else "image_url"
+        return self._call("POST", f"{self.user_id}/media", data={"media_type": "STORIES", kind: url})["id"]
+
     def wait_finished(self, container_id: str, timeout_s: int = 300) -> None:
         """Poll status_code with backoff until FINISHED. Meta asks for at most ~1/min over 5 min."""
         delay, waited = 5, 0
@@ -129,7 +140,7 @@ class Instagram:
             if status == "FINISHED":
                 return
             if status in ("ERROR", "EXPIRED"):
-                raise PublishError(f"container {container_id} is {status}; Instagram could not process the image")
+                raise PublishError(f"container {container_id} is {status}; Instagram could not process the file")
             if waited >= timeout_s:
                 raise PublishError(f"container {container_id} still {status} after {timeout_s}s")
             self.sleep(delay)
@@ -177,9 +188,10 @@ class Instagram:
         r = self._call("GET", media_id, params={"fields": "like_count,comments_count"})
         return {"likes": int(r.get("like_count", 0)), "comments": int(r.get("comments_count", 0))}
 
-    def media_insights(self, media_id: str) -> dict | None:
+    def media_insights(self, media_id: str, reel: bool = False) -> dict | None:
         """Reach and what people did, or None if the token lacks instagram_manage_insights."""
-        for metrics in ("reach,views,saved,shares,follows,profile_visits", "reach,views,saved,shares", "reach"):
+        first = "reach,views,saved,shares,ig_reels_avg_watch_time" if reel else "reach,views,saved,shares,follows,profile_visits"
+        for metrics in (first, "reach,views,saved,shares", "reach"):
             try:
                 rows = self._call("GET", f"{media_id}/insights", params={"metric": metrics}).get("data", [])
             except PublishError as ex:
@@ -206,6 +218,8 @@ class Post:
     caption: str
     alts: list[str]
     meta: dict
+    video: Path | None = None   # a Reel; `images` then holds its cover
+    story: Path | None = None   # the Story card, or the Reel itself
 
 
 @dataclass
@@ -214,12 +228,13 @@ class Result:
     container_id: str
     media_id: str | None = None
     permalink: str | None = None
+    story_url: str | None = None
 
 
 def image_name(day: str, kind: str, image: Path, n: int | None = None) -> str:
     """A fingerprint of the image in its name: a changed image gets a new URL, so Instagram can
     never be handed an older version still cached under the same address."""
-    return f"{day}-{kind}{f'-{n}' if n else ''}-{hashlib.sha256(image.read_bytes()).hexdigest()[:10]}.jpg"
+    return f"{day}-{kind}{f'-{n}' if n else ''}-{hashlib.sha256(image.read_bytes()).hexdigest()[:10]}{image.suffix}"
 
 
 def find_live(recent: list[dict], caption_text: str) -> dict | None:
@@ -259,15 +274,23 @@ def post_one(ig: Instagram, post: Post, hosting: dict, *, dry_run: bool,
         raise PublishError(f"Instagram publishing limit reached ({used}/{total} in 24h); not posting")
 
     many = len(post.images) > 1
-    urls = upload(hosting, {image_name(post.date, post.kind, img, n if many else None): img
-                            for n, img in enumerate(post.images, 1)})
-    if not len(urls) == len(post.images) == len(post.alts):
+    files = {image_name(post.date, post.kind, img, n if many else None): img for n, img in enumerate(post.images, 1)}
+    if post.video:
+        files[image_name(post.date, post.kind, post.video)] = post.video
+    if post.story and post.story != post.video:
+        files[image_name(post.date, f"{post.kind}-story", post.story)] = post.story
+    urls = upload(hosting, files)
+    extra = urls[len(post.images):]
+    if len(urls) != len(files) or len(post.images) != len(post.alts):
         raise PublishError("the images and their descriptions do not match up; not posting")
     for url in urls:
-        log.info("uploaded image: %s", url)
+        log.info("uploaded: %s", url)
         wait_public(url)
+    urls = urls[:len(post.images)]
 
-    if many:
+    if post.video:
+        container = ig.create_reel(extra[0], urls[0], post.caption)
+    elif many:
         slides = [ig.create_slide(url, alt) for url, alt in zip(urls, post.alts)]
         for s in slides:
             ig.wait_finished(s)
@@ -276,7 +299,7 @@ def post_one(ig: Instagram, post: Post, hosting: dict, *, dry_run: bool,
         container = ig.create_container(urls[0], post.caption, post.alts[0])
     log.info("created container %s (not published)", container)
     ig.wait_finished(container)
-    result = Result(image_urls=urls, container_id=container)
+    result = Result(image_urls=urls, container_id=container, story_url=extra[-1] if post.story else None)
     if dry_run:
         log.info("DRY RUN: stopping before media_publish. Nothing was posted; the unused container "
                  "expires on its own within 24 hours.")
@@ -288,6 +311,24 @@ def post_one(ig: Instagram, post: Post, hosting: dict, *, dry_run: bool,
     result.permalink = ig.permalink(result.media_id)
     log.info("PUBLISHED %s post: media %s %s", post.kind, result.media_id, result.permalink or "")
     return result
+
+
+def share_story(ig: Instagram, url: str, *, dry_run: bool) -> str | None:
+    """Share the post to our own Story, once. Never raises: the post itself is already out."""
+    try:
+        container = ig.create_story(url)
+        ig.wait_finished(container)
+        if dry_run:
+            log.info("DRY RUN: Story ready, not shared.")
+            return None
+        story = ig.publish(container)
+        log.info("shared to our Story: %s", story)
+        return story
+    except (PublishError, KeyError) as ex:
+        log.warning("the Story was not shared: %s", ex)
+        if dry_run:
+            raise
+        return None
 
 
 # -- helpers -----------------------------------------------------------------------------

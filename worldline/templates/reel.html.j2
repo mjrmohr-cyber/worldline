@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+@font-face{font-family:"Instrument Serif";src:url("{{fonts}}/InstrumentSerif-Regular.ttf")}
+@font-face{font-family:"Inter";src:url("{{fonts}}/Inter-Variable.ttf");font-weight:100 900}
+:root{--bg:#F3EFE6;--fg:#141414;--kick:{{accent}};--mark:color-mix(in srgb,{{accent}} 38%,#F3EFE6)}
+.colour{--bg:{{accent}};--fg:#F3EFE6;--kick:#F3EFE6;--mark:color-mix(in srgb,{{accent}} 58%,#141414)}
+.dark{--bg:#141414;--fg:#F3EFE6;--kick:#F3EFE6;--mark:color-mix(in srgb,{{accent}} 80%,#141414)}
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:1920px;position:relative;overflow:hidden;background:var(--bg);color:var(--fg);-webkit-font-smoothing:antialiased}
+.mast{position:absolute;left:80px;right:80px;top:270px;padding-bottom:28px;display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--fg)}
+.brand{font:700 36px/1 Inter;letter-spacing:.3em}.cat{font:600 26px/1 Inter;letter-spacing:.12em;text-transform:uppercase}
+.bar{position:absolute;left:80px;top:350px;height:6px;width:920px;transform-origin:left;background:var(--fg)}
+.sc{position:absolute;left:80px;width:860px;top:420px;height:930px;display:flex;flex-direction:column;justify-content:center;gap:44px;visibility:hidden}
+.kick{font:700 36px/1 Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--kick)}
+.t{font:400 178px/1.02 "Instrument Serif";letter-spacing:-.015em;text-wrap:balance}
+.w{display:inline-block}.w.hl{background:linear-gradient(var(--mark),var(--mark)) 0 86%/100% 46% no-repeat;padding:0 .13em;margin:0 -.13em}
+.src{position:absolute;left:80px;width:860px;top:1400px;font:500 32px/1.35 Inter}
+</style></head><body class="{{cls}}">
+<div class="mast"><div class="brand">WORLDLINE</div><div class="cat" data-t>{{label}}</div></div><div class="bar"></div>
+{% for s in scenes %}<div class="sc" data-a="{{s.a}}" data-b="{{s.b}}">{% if s.kick %}<div class="kick" data-t>{{s.kick}}</div>{% endif %}<div class="t" data-t>{% for w in s.words %}<span class="w{{' hl' if w.hl}}">{{w.text}}</span>{{' ' if not loop.last}}{% endfor %}</div></div>{% endfor %}
+<div class="src" data-t>{{src}}</div>
+<script>
+const E=x=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3),D={{dur}},S=[...document.querySelectorAll('.sc')];
+/* Shrink each scene until it fits, then report exactly what the video shows. */
+window.fit=min=>{let ok=true;for(const s of S){const t=s.querySelector('.t');let z=178;const over=()=>t.scrollWidth>t.clientWidth+1||[...s.children].reduce((a,c)=>a+c.offsetHeight+44,-44)>s.clientHeight;
+while(over()&&z-2>=min){z-=2;t.style.fontSize=z+'px'}ok=ok&&!over()}
+const r=document.querySelector('.src').getBoundingClientRect();
+return{fits:ok&&r.bottom<=1500,texts:[...document.querySelectorAll('[data-t]')].map(n=>n.textContent)}};
+window.setT=t=>{document.querySelector('.bar').style.transform=`scaleX(${Math.min(1,t/D)})`;
+S.forEach((s,k)=>{const a=+s.dataset.a,b=+s.dataset.b,on=t>=a&&(t<b||b>=D);s.style.visibility=on?'visible':'hidden';if(!on)return;
+s.style.opacity=b>=D?1:Math.min(1,(b-t)/.18);
+/* The first scene starts half-shown, so the opening frame already says something. */
+s.querySelectorAll('.w').forEach((w,i)=>{const p=E((t-a+(k?0:.5))/.38-i*.12);w.style.opacity=p;w.style.transform=`translateY(${(1-p)*46}px)`})})};
+</script></body></html>

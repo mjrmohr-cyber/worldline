@@ -12,7 +12,7 @@ import subprocess
 import time
 from datetime import date, datetime, timedelta, timezone
 
-from . import history, hosting as gh, slots, state
+from . import history, hosting as gh, learn, slots, state
 
 log = logging.getLogger(__name__)
 PAGE = "preview/index.html"
@@ -29,6 +29,7 @@ def _refresh_repo() -> None:
 
 def gate(cfg, *, sleep=time.sleep, refresh=_refresh_repo) -> slots.Plan:
     while True:
+        learn.load(cfg)     # how many posts a day
         posts = history.published(history.load())
         paused = state.control(cfg.hosting)["paused"]
         p = slots.plan(cfg, now(), posts, state.slots(cfg.hosting), paused)
@@ -49,6 +50,7 @@ def _kind(why: str) -> str:
 
 def record(cfg, slot_key: str, *, code: int | None, outcome: str, why: str, saved: bool, run_url: str) -> str:
     """Write down how this slot went. Returns the status recorded."""
+    learn.load(cfg)
     slot = slots.parse(cfg, slot_key) if slot_key else slots.by_clock(cfg, now())
     s = state.slots(cfg.hosting)
     old = s.setdefault("slots", {}).get(slot.key, {})
@@ -64,6 +66,9 @@ def record(cfg, slot_key: str, *, code: int | None, outcome: str, why: str, save
         entry |= {"status": outcome, "why": why}
     elif outcome == "settled":       # an earlier unclear post was found live and recorded; try this slot again
         entry |= {"status": "retry", "why": why}
+    elif code == 6:                  # the Claude allowance is used up: post less for a few days, no alarm
+        entry |= {"status": "skipped", "why": "the Claude allowance ran short"}
+        s["allowance_short"] = entry["at"]
     elif code == 2:
         entry |= {"status": "skipped", "why": "no story passed the checks"}
         s["failures"] = []
@@ -120,5 +125,5 @@ def page(cfg, s: dict) -> str:
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>WORLDLINE status</title>
 <style>body{{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px;background:#F3EFE6;color:#141414}}
 th{{text-align:left;vertical-align:top;white-space:nowrap;padding:8px 16px 8px 0}}td{{padding:8px 0}}a{{color:#C8352B}}</style>
-<h1>WORLDLINE</h1><p>Recent posts, {e(cfg.schedule['morning'])} and {e(cfg.schedule['evening'])} London time.</p>
+<h1>WORLDLINE</h1><p>Recent posts, {e(' and '.join(cfg.schedule[n] for n in slots.active(cfg)))} London time.</p>
 <table>{''.join(rows)}</table></html>"""

@@ -1,25 +1,24 @@
-"""RESULTS: how the posts are doing, read from Instagram's official API, and what the test shows so far.
+"""RESULTS: how the posts are doing, read from Instagram's official API.
 
-Saved as results.json on the `state` branch several times a day. Reach, views, saves, shares and follows
-need the instagram_manage_insights permission; until the token has it, only likes and comments are recorded.
-
-Posts are compared at the same age: the first reading taken 2 to 7 days after posting. The verdicts are
-plain rules, not opinions: too few posts, no clear difference, or a difference unlikely to be chance.
+Each post is read at about 24 hours, 72 hours and 7 days, so posts can be compared at the same age.
+Saved as results.json on the `state` branch several times a day; learn.py draws the conclusions once a week.
+Reach, views, saves, shares and follows need the instagram_manage_insights permission. Until the token has it,
+only likes, comments and the follower count are recorded. Instagram does not report follows for Reels.
 """
 from __future__ import annotations
 
 import logging
-import random
-from datetime import date, datetime, timezone
-from statistics import mean, median
+from datetime import date, datetime, timedelta
 
-from . import experiment, history
+from . import history
 
 log = logging.getLogger(__name__)
-MIN_AGE_H, MAX_AGE_H = 48, 168
-KEEP_FOLLOWERS = 120
-LABELS = {"colour": "colour cover", "paper": "newsprint cover", "with": "question in the caption", "without": "no question"}
-NAMES = {"cover": "cover colour", "question": "a question in the caption"}
+# Age in hours: (target, earliest, latest). GitHub's timer is erratic, so the reading nearest the target is kept.
+AGES = {"24": (24, 18, 42), "72": (72, 60, 100), "168": (168, 150, 216)}
+STOP_AFTER_H = 240          # older posts keep their last numbers
+KEEP_DAYS = 120
+KEEP = ("slot", "number", "hook", "sentence", "style", "category", "kind_of_story", "war", "experiment", "role",
+        "features", "permalink", "published_at")
 
 
 def _age_h(post: dict, now: datetime) -> float:
@@ -27,138 +26,82 @@ def _age_h(post: dict, now: datetime) -> float:
 
 
 def collect(ig, posts: list[dict], old: dict, now: datetime) -> dict:
-    """Add a fresh reading for every published post. A post that can't be read keeps its last numbers."""
-    data = {"posts": dict(old.get("posts", {})), "followers": list(old.get("followers", []))}
-    unread, blocked = [], False
+    """Add a fresh reading for every recent post. A post that can't be read keeps its last numbers."""
+    rows, unread, tried, blocked = dict(old.get("posts", {})), 0, 0, False
     for p in posts:
-        mid = str(p.get("media_id"))
-        row = {**data["posts"].get(mid, {}),
-               **{k: p.get(k) for k in ("slot", "number", "hook", "sentence", "style", "category", "kind_of_story", "war",
-                                        "experiment", "permalink", "published_at")}}
+        mid, age = str(p.get("media_id")), round(_age_h(p, now), 1)
+        row = {**rows.get(mid, {}), **{k: p.get(k) for k in KEEP}}
+        rows[mid] = row
+        if age > STOP_AFTER_H and "reach" in row.get("latest", {}):
+            continue
+        tried += 1
         try:
             got = ig.media_counts(mid)
             if not blocked:
-                extra = ig.media_insights(mid)
+                extra = ig.media_insights(mid, reel=p.get("style") == "reel")
                 blocked = extra is None
                 got |= extra or {}
         except Exception as ex:   # one deleted post must not stop the rest
             log.warning("could not read No. %s: %s", p.get("number"), ex)
-            unread.append(p.get("number"))
-            data["posts"][mid] = row
+            unread += 1
             continue
-        got["age_h"] = round(_age_h(p, now), 1)
+        got["age_h"] = age
         row["latest"] = got
-        # Keep the first reading in the window; replace it only if it was taken without the insights permission.
-        if MIN_AGE_H <= got["age_h"] <= MAX_AGE_H and "reach" not in row.get("compare", {}) \
-                and ("reach" in got or "compare" not in row):
-            row["compare"] = got
-        data["posts"][mid] = row
-    if posts and len(unread) == len(posts):
+        at = row["at"] = dict(row.get("at", {}))
+        for name, (target, first, last) in AGES.items():
+            if not first <= age <= last:
+                continue
+            had = at.get(name)
+            nearer = had is None or abs(age - target) < abs(had["age_h"] - target)
+            # A reading with reach always beats one without; otherwise the nearest to the target age is kept.
+            if had is None or ("reach" in got) > ("reach" in had) or (nearer and ("reach" in got) == ("reach" in had)):
+                at[name] = got
+    if tried and unread == tried:
         raise RuntimeError("none of the posts could be read from Instagram")
     today = now.date().isoformat()
-    data["followers"] = ([f for f in data["followers"] if f["date"] != today]
-                         + [{"date": today, "count": ig.followers()}])[-KEEP_FOLLOWERS:]
-    return {"updated": now.isoformat(timespec="seconds"), "insights": not blocked, **data}
+    seen = [r["latest"] for r in rows.values() if "views" in r.get("latest", {})]
+    totals = [t for t in old.get("totals", []) if t["date"] != today]
+    if not totals:   # the follower counts recorded before totals existed
+        totals = [{"date": f["date"], "followers": f["count"], "views": None} for f in old.get("followers", []) if f["date"] != today]
+    totals.append({"date": today, "followers": ig.followers(), "views": sum(r["views"] or 0 for r in seen) if seen else None})
+    return {"updated": now.isoformat(timespec="seconds"), "insights": not blocked, "posts": rows, "totals": totals[-KEEP_DAYS:]}
 
 
-def _chance(a: list[float], b: list[float], rounds: int = 4000) -> float:
-    """How often a gap this big would appear if the version made no difference (permutation test)."""
-    rng, both, gap = random.Random(1), a + b, abs(mean(a) - mean(b))
-    hits = 0
-    for _ in range(rounds):
-        rng.shuffle(both)
-        hits += abs(mean(both[:len(a)]) - mean(both[len(a):])) >= gap - 1e-9
-    return hits / rounds
+def _on(totals: list[dict], day: date) -> dict | None:
+    """The totals on that day, or up to 2 days earlier if that day was missed."""
+    return next((t for t in reversed(totals) if day - timedelta(days=2) <= date.fromisoformat(t["date"]) <= day), None)
 
 
-def _sum(rows: list[dict], *keys: str) -> int:
-    return sum(r.get(k) or 0 for r in rows for k in keys)
-
-
-def compare(rows: list[dict], phase: dict, least: int) -> dict:
-    """One phase of the test. `rows` are the posts that took part."""
-    out = {"name": phase["name"], "arms": {}}
-    values = []
-    for arm in phase["arms"]:
-        read = [r["compare"] for r in rows if r["experiment"] == {"name": phase["name"], "arm": arm}
-                and "reach" in r.get("compare", {})]
-        out["arms"][arm] = {
-            "posts": len(read), "median_reach": median([r["reach"] for r in read]) if read else None,
-            **{k: _sum(read, k) for k in ("shares", "saved", "follows", "comments", "likes")}}
-        values.append([float(r["reach"]) for r in read])
-    a, b = values
-    if min(len(a), len(b)) < least:
-        out["verdict"] = "too early"
-        out["text"] = f"Too early to say: {len(a)} and {len(b)} posts can be compared, and at least {least} of each are needed."
-        return out
-    x, y = phase["arms"]
-    p = _chance(a, b)
-    lead, other = (x, y) if mean(a) >= mean(b) else (y, x)
-    # Shares, saves and follows count as well as reach: a wider reach that nobody acts on is not a win.
-    acts = {arm: _sum([out["arms"][arm]], "shares", "saved", "follows") / out["arms"][arm]["posts"] for arm in (x, y)}
-    if p >= 0.1:
-        out["verdict"], out["text"] = "no clear difference", "No clear difference in reach: the gap could easily be chance."
-    elif acts[lead] < acts[other]:
-        out["verdict"] = "mixed"
-        out["text"] = (f"Mixed: {LABELS[lead]} reached more people, but {LABELS[other]} got more shares, saves and follows.")
-    else:
-        out["verdict"] = lead
-        out["text"] = f"{LABELS[lead].capitalize()} did better: more reach, and no fewer shares, saves and follows."
-    return out
-
-
-def report(cfg, data: dict, today: date) -> dict:
-    """The part the weekly summary quotes. Plain text, one finding per line."""
-    rows = list(data["posts"].values())
-    phases, first = [], date.fromisoformat(cfg.raw["experiment"]["start"])
+def report(data: dict, today: date) -> list[str]:
+    """Plain facts for the weekly summary, one per line."""
+    now, week, before = (_on(data["totals"], today - timedelta(days=d)) for d in (0, 7, 14))
     lines = []
-    now_running = experiment.phase(cfg, today)
-    week = [f for f in data["followers"] if (today - date.fromisoformat(f["date"])).days <= 7]
-    if week:
-        change = week[-1]["count"] - week[0]["count"]
-        lines.append(f"Followers: {week[-1]['count']} ({change:+d} since {week[0]['date']}).")
+    if now:
+        text = f"Followers: {now['followers']}"
+        if week:
+            text += f" ({now['followers'] - week['followers']:+d} this week"
+            text += f", {week['followers'] - before['followers']:+d} last week)" if before else ")"
+        lines.append(text + ".")
     if not data["insights"]:
         lines.append("Reach, views, saves, shares and follows are missing: the Instagram token does not have the "
-                     "instagram_manage_insights permission yet. Without it the test cannot give a result.")
-    new = [r for r in rows if r.get("style")]
-    readable = [r for r in new if "reach" in r.get("compare", {})]
-    if readable:
-        for style in ("carousel", "single"):
-            c = [r["compare"] for r in readable if r["style"] == style]
-            if c:
-                lines.append(f"{style.capitalize()} posts ({len(c)}): median reach {median([x['reach'] for x in c]):g}, "
-                             f"{_sum(c, 'shares')} shares, {_sum(c, 'saved')} saves, {_sum(c, 'follows')} follows.")
-        best = max(readable, key=lambda r: (_sum([r["compare"]], "shares", "saved", "follows"), r["compare"]["reach"]))
-        lines.append(f"Strongest post so far: No. {best['number']:03d}, {best['hook']} ({best['permalink']}). One post proves nothing.")
-    recent = sorted((r for r in rows if r.get("published_at")), key=lambda r: r["published_at"])[-14:]
-    if recent:
-        war = sum(bool(r.get("war", False) or (r.get("war") is None and r.get("category") == "Conflict")) for r in recent)
-        lines.append(f"Topics: {war} of the last {len(recent)} posts were about war.")
-    days = 0
-    for p in cfg.raw["experiment"]["phases"]:
-        started = (today - first).days >= days
-        days += p["days"]
-        if not started:
-            continue
-        c = compare([r for r in rows if r.get("experiment")], p, cfg.raw["experiment"]["min_posts_per_arm"])
-        c["running"] = bool(now_running and now_running["name"] == p["name"])
-        phases.append(c)
-        lines.append(f"Test of {NAMES[p['name']]} ({'running' if c['running'] else 'finished'}): {c['text']}")
-    if today < first:
-        nxt = f"The 4-week test starts on {first}."
-    elif now_running:
-        rest = [p["name"] for p in cfg.raw["experiment"]["phases"]]
-        after = rest[rest.index(now_running["name"]) + 1:]
-        nxt = f"This test runs until {now_running['last']}." + (f" After that: {NAMES[after[0]]}." if after else " It is the last one.")
+                     "instagram_manage_insights permission yet. Nothing can be learned until it does.")
+    elif now and now["views"] is not None and week and week["views"] is not None:
+        text = f"Views: {now['views'] - week['views']} this week"
+        if before and before["views"] is not None:
+            text += f", against {week['views'] - before['views']} last week"
+        lines.append(text + ".")
     else:
-        won = [f"keep {LABELS[c['verdict']]}" for c in phases if c["verdict"] in LABELS]
-        nxt = "The 4-week test is over. " + (f"Try next: {'; '.join(won)}, and test a short Reel." if won
-                                             else "Nothing won clearly. Try next: test a short Reel against the carousel.")
-    lines.append(nxt)
-    return {"lines": lines, "tests": phases}
+        lines.append("Views: no comparison yet, as a full week of view counts is needed.")
+    got = [r for r in data["posts"].values() if "reach" in r.get("latest", {}) and r.get("published_at")
+           and (today - date.fromisoformat(r["published_at"][:10])).days <= 7]
+    if got:
+        top = max(got, key=lambda r: r["latest"]["reach"])
+        lines.append(f"Widest reach this week: No. {top['number']:03d}, {top.get('hook') or top['sentence']} "
+                     f"({top['latest']['reach']} people, {top['permalink']}). One post proves nothing.")
+    return lines
 
 
 def update(cfg, ig, now: datetime, old: dict) -> dict:
     from . import slots
     data = collect(ig, history.published(history.load()), old, now)
-    return {**data, "report": report(cfg, data, slots.local_day(cfg, now))}
+    return {**data, "report": {"lines": report(data, slots.local_day(cfg, now))}}

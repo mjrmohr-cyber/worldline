@@ -8,7 +8,7 @@ from pathlib import Path
 from .config import ROOT
 
 PATH = ROOT / "data" / "history.json"
-EXTRA = ("hook", "style", "kind_of_story", "war", "experiment")   # for variety and for the results
+EXTRA = ("hook", "style", "kind_of_story", "war", "experiment", "role", "features")   # for variety and for the results
 META_KEYS = ("date", "slot", "number", "sentence", "category", "outlets", "links", "vector", *EXTRA)
 
 

@@ -63,7 +63,13 @@ class Story:
     items: list[Item]
     vector: dict = field(default_factory=dict, repr=False)
     related: list[Item] = field(default_factory=list)   # connected coverage, for background only
-    facts: list[dict] | None = None                    # filled in by the writer: what 2+ outlets both say
+    facts: list[dict] | None = None                    # filled in by the writer: what the outlets say
+    credit: str = ""                                   # set when only this outlet is used: the post must name it
+
+    @property
+    def need(self) -> int:
+        """How many outlets must back every claim."""
+        return 1 if self.credit else 2
 
     @property
     def outlets(self) -> list[str]:
@@ -137,8 +143,19 @@ def rank(stories: list[Story], min_outlets: int) -> list[Story]:
     return sorted(ok, key=lambda s: (len(s.outlets), s.latest), reverse=True)
 
 
+def single_outlet(stories: list[Story], reputable: list[str]) -> list[Story]:
+    """Stories only one reputable outlet has, on subjects where one is enough: newest first, taking turns by outlet."""
+    from .sourcing import needs_two
+    by: dict[str, list[Story]] = {}
+    for s in sorted(stories, key=lambda s: s.latest, reverse=True):
+        if len(s.outlets) == 1 and s.outlets[0] in reputable and not needs_two(" ".join(f"{i.title}. {i.summary}" for i in s.items)):
+            by.setdefault(s.outlets[0], []).append(s)
+    turns = max((len(v) for v in by.values()), default=0)
+    return [v[n] for n in range(turns) for v in by.values() if n < len(v)]
+
+
 def add_related(stories: list[Story], items: list[Item], floor: float, limit: int = 6) -> None:
-    """Give each story the closest other coverage. It never counts towards the story's own 2 outlets."""
+    """Give each story the closest other coverage. It never counts as a source for the story."""
     vecs = _tfidf([tokens(item_text(i)) for i in items])
     for s in stories:
         own = {id(i) for i in s.items}
@@ -161,14 +178,19 @@ def pick_candidates(items: list[Item], cfg_pick: dict, history_posts: list[dict]
     """Return ranked, unposted candidate stories plus log notes explaining what was skipped."""
     notes: list[str] = []
     stories = cluster(items, cfg_pick["cluster_threshold"])
-    ranked = rank(stories, cfg_pick["min_outlets"])
-    notes.append(f"{len(items)} items -> {len(stories)} groups -> {len(ranked)} with {cfg_pick['min_outlets']}+ outlets")
-    out = []
-    for s in ranked:
-        if already_posted(s, history_posts, cfg_pick["dedupe_similarity"]):
-            notes.append(f"skip (already posted): {s.items[0].title}")
-            continue
-        out.append(s)
-    out = out[: cfg_pick["max_candidates"]]
+    several, single = rank(stories, 2), single_outlet(stories, cfg_pick["reputable"])
+    notes.append(f"{len(items)} items -> {len(stories)} groups -> {len(several)} with 2+ outlets, "
+                 f"{len(single)} from one reputable outlet")
+    out: list[Story] = []
+    for group, most in ((several, cfg_pick["max_candidates"]), (single, cfg_pick["max_single_outlet"])):
+        kept = 0
+        for s in group:
+            if kept >= most:
+                break
+            if already_posted(s, history_posts, cfg_pick["dedupe_similarity"]):
+                notes.append(f"skip (already posted): {s.items[0].title}")
+                continue
+            out.append(s)
+            kept += 1
     add_related(out, items, cfg_pick["related_similarity"])
     return out, notes

@@ -1,4 +1,4 @@
-"""Two slots a day: late and early starts, GMT/BST, skipped slots, spacing, never two in one slot."""
+"""One to four slots a day: late and early starts, GMT/BST, skipped slots, spacing, never two in one slot."""
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -29,7 +29,7 @@ def test_london_time_in_winter_and_summer():
 
 @pytest.mark.parametrize("day", ["2027-03-28", "2027-10-31"])     # the days the clocks change
 def test_clock_change_days_keep_both_slots(day):
-    m, e = (slots.make(CFG, date.fromisoformat(day), n) for n in slots.NAMES)
+    m, e = (slots.make(CFG, date.fromisoformat(day), n) for n in ("morning", "evening"))
     assert e.start - m.start == timedelta(hours=10, minutes=30)
     assert m.end - m.start == timedelta(hours=5)
 
@@ -65,16 +65,16 @@ def test_two_a_day_at_most():
     assert "2 posts" in slots.blocked(CFG, utc("2026-12-28T18:00"), s, odd)
 
 
-def test_four_hours_between_posts():
+def test_three_hours_between_posts():
     # A morning post recorded unusually late pushes the evening one back; it is never squeezed in.
     late = [post("2026-12-28-morning", "2026-12-28T16:00")]
     p = plan("2026-12-28T18:00", late)
-    assert p.go and p.wait_s == 2 * 3600
-    too_late = [post("2026-12-28-morning", "2026-12-28T19:30")]
-    assert not plan("2026-12-28T20:00", too_late).go
+    assert p.go and p.wait_s == 3600
+    too_late = [post("2026-12-28-morning", "2026-12-28T20:30")]
+    assert not plan("2026-12-28T21:00", too_late).go
     s = slots.make(CFG, date(2026, 12, 28), "evening")
-    assert "4 hours" in slots.blocked(CFG, utc("2026-12-28T18:00"), s, [], [utc("2026-12-28T14:01")])
-    assert slots.blocked(CFG, utc("2026-12-28T18:00"), s, [], [utc("2026-12-28T14:00")]) is None
+    assert "3 hours" in slots.blocked(CFG, utc("2026-12-28T18:00"), s, [], [utc("2026-12-28T15:01")])
+    assert slots.blocked(CFG, utc("2026-12-28T18:00"), s, [], [utc("2026-12-28T15:00")]) is None
 
 
 def test_finished_or_twice_failed_slots_are_left_alone():
@@ -119,3 +119,28 @@ def test_workflow_conditions_never_compare_with_zero():
     text = (config.ROOT / ".github" / "workflows" / "daily.yml").read_text(encoding="utf-8")
     assert not re.search(r"== *'?0'?", text)
     assert text.count("outputs.ready == 'true'") == 2
+
+
+@pytest.mark.parametrize("n, names", [(1, ["evening"]), (2, ["morning", "evening"]), (3, ["morning", "midday", "evening"]), (4, list(slots.NAMES))])
+def test_one_to_four_posts_never_overlap_or_crowd(n, names):
+    cfg = config.load()
+    cfg.schedule["max_per_day"] = n
+    day = [slots.make(cfg, date(2027, 1, 5), x) for x in slots.active(cfg)]
+    assert [s.name for s in day] == names
+    for a, b in zip(day, day[1:]):
+        assert a.end <= b.start and b.start - a.start >= timedelta(hours=3)
+    assert slots.make(cfg, date(2027, 1, 5), "night").end == utc("2027-01-06T00:00")
+    posts, t = [], utc("2027-01-05T00:00")      # a try every half hour, posting as soon as allowed
+    while t < utc("2027-01-06T00:00"):
+        p = slots.plan(cfg, t, posts, {}, False)
+        if p.go:
+            posts.append(post(p.slot.key, (t + timedelta(seconds=p.wait_s)).isoformat()[:16]))
+        t += timedelta(minutes=30)
+    assert len(posts) == n
+
+
+def test_a_finished_slot_does_not_hide_the_next():
+    cfg = config.load()
+    cfg.schedule["max_per_day"] = 3
+    p = slots.plan(cfg, utc("2027-01-05T09:00"), [post("2027-01-05-morning", "2027-01-05T07:30")], {}, False)
+    assert p.go and p.slot.name == "midday"
