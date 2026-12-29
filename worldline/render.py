@@ -79,6 +79,17 @@ def post_html(*, sentence: str, highlight: str | None, category: str, accent: st
     )
 
 
+def keep_names_whole(line: str) -> str:
+    """A long list of sources may wrap, but only between names."""
+    return (NBSP + "· ").join(name.replace(" ", NBSP) for name in line.split(" · ")) if " · " in line else line
+
+
+def slide_html(spec: dict) -> str:
+    from . import slides
+    return _env.get_template("slide.html.j2").render(
+        fonts=FONTS.as_uri(), s=spec | {"src": keep_names_whole(spec["src"])}, body=slides.body(spec, lambda t, h: Markup(sentence_markup(t, h)), _esc))
+
+
 def _srgb_profile() -> bytes:
     return ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
 
@@ -142,6 +153,19 @@ class Renderer:
             page.close()
         save_jpeg(png, out, (POST_W, POST_H))
         return Fit(r["size"], r["lines"], r["height"], r["footerOverflow"], rendered)
+
+    def slide(self, spec: dict, out: Path | None = None) -> dict:
+        """Lay out one slide; save it if `out` is given. Returns the size used and the text the page shows."""
+        page = self._page(slide_html(spec), POST_W, POST_H)
+        try:
+            r = page.evaluate("min => window.fit(min)", spec["min"])
+            if not r["fits"]:
+                raise OverflowError_(f"the {spec['name']} slide has too much text to fit")
+            if out:
+                save_jpeg(page.screenshot(type="png", full_page=False), out, (POST_W, POST_H))
+        finally:
+            page.close()
+        return r
 
     def static(self, html: str, out: Path, w: int, h: int) -> None:
         page = self._page(html, w, h)

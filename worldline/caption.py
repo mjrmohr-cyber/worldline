@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 MAX_CHARS = 2200
-MAX_HASHTAGS = 5
+MAX_HASHTAGS = 3
 DISCLOSURE = "Written by AI from the reporting above."
 CORRECTIONS = "Spot an error? Tell us in the comments."
 
@@ -33,7 +33,7 @@ def build_launch(outlets: list[str]) -> str:
     ])
 
 
-def build(sentence: str, context: str, outlets: list[str], hashtags: list[str]) -> str:
+def build(sentence: str, context: str, outlets: list[str], hashtags: list[str], question: str = "") -> str:
     tags: list[str] = []
     for h in hashtags:
         t = clean_hashtag(h)
@@ -45,6 +45,7 @@ def build(sentence: str, context: str, outlets: list[str], hashtags: list[str]) 
         "",
         context.strip(),
         "",
+        *([question, ""] if question else []),
         "Sources: " + " · ".join(outlets),
         f"{DISCLOSURE} {CORRECTIONS}",
     ]
@@ -56,5 +57,5 @@ def build(sentence: str, context: str, outlets: list[str], hashtags: list[str]) 
         overflow = len(text) - MAX_CHARS
         ctx = context.strip()[: max(0, len(context.strip()) - overflow - 1)]
         ctx = ctx[: ctx.rfind(".") + 1] if "." in ctx else ""
-        return build(sentence, ctx, outlets, hashtags)
+        return build(sentence, ctx, outlets, hashtags, question)
     return text

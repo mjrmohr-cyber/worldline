@@ -13,9 +13,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from . import caption
-
-PAPER = (0xF3, 0xEF, 0xE6)
+from . import caption, slides
 
 
 class CheckError(RuntimeError):
@@ -33,18 +31,38 @@ def _image_problems(path: Path) -> list[str]:
             grey = im.convert("L")
     except OSError as ex:
         return [f"image cannot be opened: {ex}"]
-    p = []
     if fmt != "JPEG" or size != (1080, 1350):
         return [f"image is {fmt} {size}, expected JPEG (1080, 1350)"]
-    # Nothing may be drawn in the outer margins, and the sentence area must hold real text.
+    p = []
+    ground = grey.getpixel((20, 20))
+    # Nothing may be drawn in the outer margins, and the middle must hold real text.
     for name, box in (("left", (0, 0, 66, 1350)), ("right", (1014, 0, 1080, 1350)),
                       ("top", (0, 0, 1080, 70)), ("bottom", (0, 1290, 1080, 1350))):
-        if grey.crop(box).getextrema()[0] < 170:
+        lo, hi = grey.crop(box).getextrema()
+        if max(ground - lo, hi - ground) > 60:
             p.append(f"something is drawn in the {name} margin")
-    hist = grey.crop((80, 260, 1000, 1080)).histogram()
-    dark = sum(hist[:90]) / sum(hist)
-    if not 0.01 < dark < 0.5:
-        p.append(f"the sentence area looks wrong ({dark:.1%} ink)")
+    hist = grey.crop((80, 192, 1000, 1198)).histogram()
+    ink = sum(n for v, n in enumerate(hist) if abs(v - ground) > 90) / sum(hist)
+    if not 0.01 < ink < 0.5:
+        p.append(f"the text area looks wrong ({ink:.1%} ink)")
+    return p
+
+
+def _slide_problems(out_dir: Path, meta: dict) -> list[str]:
+    expected, made, p = slides.specs(meta["verified"]), meta["slides"], []
+    if len(made) != len(expected):
+        return [f"there are {len(made)} images, expected {len(expected)}"]
+    for n, (want, got) in enumerate(zip(expected, made), 1):
+        path, at = out_dir / got["file"], f"image {n}: "
+        p += [at + x for x in _image_problems(path)]
+        if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() != got["sha256"]:
+            p.append(at + "not the one that was rendered")
+        if not got.get("fits"):
+            p.append(at + "text runs outside its box")
+        if [_norm(t) for t in got["texts"]] != [_norm(t) for t in slides.texts(want)]:
+            p.append(at + "the text shown is not the verified text")
+        if not got.get("alt", "").strip():
+            p.append(at + "there is no alt text")
     return p
 
 
@@ -52,46 +70,36 @@ def problems(out_dir: Path) -> list[str]:
     try:
         meta = json.loads((out_dir / "meta.json").read_text(encoding="utf-8"))
         text = (out_dir / "caption.txt").read_text(encoding="utf-8")
-        data = (out_dir / "post.jpg").read_bytes()
-        verified, drawn = meta["verified"], meta["rendered"]
-    except (OSError, ValueError, KeyError) as ex:
+        verified, outlets, claims = meta["verified"], meta["outlets"], meta["verification"]
+        p = _slide_problems(out_dir, meta)
+    except (OSError, ValueError, KeyError, TypeError) as ex:
         return [f"files are missing or incomplete: {ex!r}"]
 
-    p = _image_problems(out_dir / "post.jpg")
-    if hashlib.sha256(data).hexdigest() != meta.get("image_sha256"):
-        p.append("the image is not the one that was rendered")
-    if not drawn.get("inside"):
-        p.append("text runs outside its box")
-    if drawn.get("marks_overlap"):
-        p.append("the highlight strokes overlap")
-    if _norm(drawn.get("sentence", "")) != _norm(verified["sentence"]):
-        p.append("the sentence on the image is not the verified one")
-    outlets = meta.get("outlets", [])
-    source_line = "Sources: " + " · ".join(outlets)
-    if len(outlets) < 2:
+    if len(set(outlets)) < 2:
         p.append("fewer than 2 outlets")
-    if _norm(drawn.get("sources", "")).lower() != source_line.lower():
+    if verified["outlets"] != outlets:
         p.append("the sources on the image do not match")
-    if _norm(drawn.get("number", "")).lower() != f"no. {meta['number']:03d}":
-        p.append("the post number on the image does not match")
-
-    claims = meta.get("verification", [])
-    if not any(c.get("part") == "sentence" for c in claims):
-        p.append("there is no fact-check for the sentence")
+    # Every piece of text that is shown must have been fact-checked, with 2 outlets behind each claim.
+    checked = {c.get("part") for c in claims}
+    missing = [part for part in meta["parts"] if part != "question" and part not in checked]
+    if missing or not {"hook", "sentence"} <= set(meta["parts"]):
+        p.append(f"there is no fact-check for: {', '.join(missing) or 'the hook or sentence'}")
+    if verified["style"] == "carousel" and not {"what", "why"} <= set(meta["parts"]):
+        p.append("the slides were not fact-checked")
     if any(len(set(c.get("outlets", []))) < 2 for c in claims):
         p.append("a claim is backed by fewer than 2 outlets")
 
     lines = text.split("\n")
-    if text != caption.build(verified["sentence"], verified["context"], outlets, meta.get("hashtags", [])):
+    if text != caption.build(verified["sentence"], verified["context"], outlets, meta.get("hashtags", []), verified["question"]):
         p.append("the caption is not the verified wording")
-    if source_line not in lines:
+    if meta.get("sensitive") and verified["question"]:
+        p.append("a sensitive story asks a question")
+    if slides.sources_line(outlets) not in lines:
         p.append("the caption has no sources line")
     if caption.DISCLOSURE not in text:
         p.append("the caption has no AI disclosure")
     if len(text) > caption.MAX_CHARS:
         p.append("the caption is too long")
-    if not meta.get("alt_text", "").strip():
-        p.append("there is no alt text")
     return p
 
 

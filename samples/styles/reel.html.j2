@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:"Instrument Serif";src:url("{{fonts}}/InstrumentSerif-Regular.ttf")}
+@font-face{font-family:"Instrument Serif";src:url("{{fonts}}/InstrumentSerif-Italic.ttf");font-style:italic}
+@font-face{font-family:"Inter";src:url("{{fonts}}/Inter-Variable.ttf");font-weight:100 900}
+*{box-sizing:border-box;margin:0}body{width:1080px;height:1920px;position:relative;overflow:hidden;background:#141414;color:#F3EFE6}
+.mast{position:absolute;left:80px;right:80px;top:270px;padding-bottom:28px;display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #F3EFE6}
+.mast:after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:1px;background:#F3EFE6}
+.brand{font:700 36px/1 Inter;letter-spacing:.3em}.lab{font:600 26px/1 Inter;letter-spacing:.12em}
+.bar{position:absolute;left:80px;top:362px;height:6px;width:920px;transform-origin:left;background:#E0574B}
+.sc{position:absolute;left:80px;width:860px;top:440px;height:960px;display:flex;flex-direction:column;justify-content:center;opacity:0}
+.t{font:400 178px/1 "Instrument Serif";letter-spacing:-.02em}
+.w{display:inline-block;white-space:pre}
+.hl{position:relative;display:inline-block;white-space:nowrap}.hl i{position:absolute;left:-10px;right:-10px;bottom:.1em;height:.46em;background:#A83232;border-radius:8px;transform-origin:left;z-index:-1}
+.end p{font:500 42px/1.45 Inter;margin-top:40px;color:#CFC9BB}.end .t{font-size:160px;font-style:italic}
+.src{position:absolute;left:80px;top:1440px;font:500 32px/1.3 Inter;color:#A8A294}
+</style></head><body><div class="mast"><div class="brand">WORLDLINE</div><div class="lab">28 DEC 2026</div></div><div class="bar"></div>
+{% for s in scenes %}<div class="sc {{s.cls}}" data-a="{{s.a}}" data-b="{{s.b}}">{{s.html|safe}}</div>{% endfor %}
+<div class="src">Sources: Al Jazeera · DW · France 24</div>
+<script>
+const E=x=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3),D={{dur}};
+document.querySelectorAll('.t').forEach(t=>{const o=[];t.childNodes.forEach(n=>{if(n.nodeType==3)n.textContent.split(/(\s+)/).forEach(w=>{if(!w)return;if(/^\s+$/.test(w)){o.push(document.createTextNode(' '));return}const s=document.createElement('span');s.className='w';s.textContent=w;o.push(s)});else{n.classList.add('w');o.push(n)}});t.replaceChildren(...o)});
+window.setT=t=>{document.querySelector('.bar').style.transform=`scaleX(${Math.min(1,t/D)})`;
+document.querySelectorAll('.sc').forEach((s,k)=>{const a=+s.dataset.a,b=+s.dataset.b,on=t>=a&&t<b;s.style.visibility=on?'visible':'hidden';if(!on)return;
+s.style.opacity=b>=D?1:Math.min(1,(b-t)/.18);
+s.querySelectorAll('.w').forEach((w,i)=>{const p=k==0?E((t-a+.35)/.35-i*.12):E((t-a)/.38-i*.16);w.style.opacity=p;w.style.transform=`translateY(${(1-p)*46}px)`});
+s.querySelectorAll('.hl i').forEach(h=>h.style.transform=`scaleX(${E((t-a-.75)/.5)})`);
+s.querySelectorAll('p').forEach(p=>p.style.opacity=E((t-a-.6)/.5))})};
+window.check=()=>[...document.querySelectorAll('.t,.end p,.src')].filter(n=>{const r=n.getBoundingClientRect();return n.scrollWidth>n.clientWidth+2||r.left<70||r.right>1010||r.top<430||r.bottom>1500}).map(n=>n.textContent.slice(0,40));
+</script></body></html>

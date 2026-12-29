@@ -14,7 +14,7 @@ TOKEN = "IGAAsecretTOKEN123"
 LIVE = []  # what the fake Instagram profile currently shows
 
 
-def fake_instagram(status_sequence=("IN_PROGRESS", "FINISHED"), quota=(0, 100), fail_on=None):
+def fake_instagram(status_sequence=("IN_PROGRESS", "FINISHED"), quota=(0, 100), fail_on=None, fail_slide=False):
     calls = []
     statuses = list(status_sequence)
 
@@ -29,8 +29,17 @@ def fake_instagram(status_sequence=("IN_PROGRESS", "FINISHED"), quota=(0, 100), 
             return httpx.Response(200, json={"data": [{"quota_usage": quota[0], "config": {"quota_total": quota[1]}}]})
         if path.endswith("/media") and req.method == "POST":
             body = dict(httpx.QueryParams(req.content.decode()))
+            if body.get("is_carousel_item") == "true":
+                assert set(body) == {"image_url", "is_carousel_item", "alt_text"}     # the caption goes on the carousel only
+                return httpx.Response(200, json={"id": f"S{sum(p.endswith('/media') for _, p in calls)}"})
+            if body.get("media_type") == "CAROUSEL":
+                assert set(body) == {"media_type", "children", "caption"}
+                calls.append(("children", body["children"]))
+                return httpx.Response(200, json={"id": "C1"})
             assert set(body) == {"image_url", "caption", "alt_text"}
             return httpx.Response(200, json={"id": "C1"})
+        if path.rsplit("/", 1)[-1] in ("S1", "S2", "S3"):
+            return httpx.Response(200, json={"status_code": "ERROR" if fail_slide else "FINISHED"})
         if path.endswith("/C1"):
             return httpx.Response(200, json={"status_code": statuses.pop(0)})
         if path.endswith("/media_publish"):
@@ -49,7 +58,15 @@ def fake_instagram(status_sequence=("IN_PROGRESS", "FINISHED"), quota=(0, 100), 
 def a_post(tmp_path):
     img = tmp_path / "post.jpg"
     img.write_bytes(b"\xff\xd8fake")
-    return publish.Post("morning", "2026-12-21", img, "caption", "alt", {})
+    return publish.Post("morning", "2026-12-21", [img], "caption", ["alt"], {})
+
+
+def a_carousel(tmp_path):
+    images = []
+    for n in (1, 2, 3):
+        images.append(tmp_path / f"{n}.jpg")
+        images[-1].write_bytes(b"\xff\xd8slide%d" % n)
+    return publish.Post("morning", "2026-12-21", images, "caption", ["a", "b", "c"], {})
 
 
 HOST = {"repo": "me/worldline", "branch": "gh-pages", "base_url": "https://me.github.io/worldline", "folder": "posts"}
@@ -58,7 +75,7 @@ HOST = {"repo": "me/worldline", "branch": "gh-pages", "base_url": "https://me.gi
 def run(ig, post, dry_run):
     uploads = []
     res = publish.post_one(ig, post, HOST, dry_run=dry_run,
-                           upload=lambda h, img, name: uploads.append(name) or f"https://me.github.io/worldline/posts/{name}",
+                           upload=lambda h, files: [uploads.append(n) or f"https://me.github.io/worldline/posts/{n}" for n in files],
                            wait_public=lambda url: None)
     return res, uploads
 
@@ -76,6 +93,23 @@ def test_real_publish_makes_exactly_one_publish_call(tmp_path):
     res, _ = run(ig, a_post(tmp_path), dry_run=False)
     assert res.media_id == "M1" and res.permalink == "https://www.instagram.com/p/abc/"
     assert sum(p.endswith("/media_publish") for _, p in calls) == 1
+
+
+def test_carousel_goes_out_as_one_post_with_its_slides_in_order(tmp_path):
+    ig, calls = fake_instagram()
+    res, uploads = run(ig, a_carousel(tmp_path), dry_run=False)
+    assert [u.split("-")[4] for u in uploads] == ["1", "2", "3"] and ("children", "S1,S2,S3") in calls
+    assert res.media_id == "M1" and sum(p.endswith("/media_publish") for _, p in calls) == 1
+    ig, calls = fake_instagram()
+    assert run(ig, a_carousel(tmp_path), dry_run=True)[0].media_id is None
+    assert not any(p.endswith("/media_publish") for _, p in calls)
+
+
+def test_one_bad_slide_stops_the_whole_carousel(tmp_path):
+    ig, calls = fake_instagram(fail_slide=True)
+    with pytest.raises(publish.PublishError, match="ERROR"):
+        run(ig, a_carousel(tmp_path), dry_run=False)
+    assert not any(p.endswith("/media_publish") or m == "children" for m, p in calls)
 
 
 def test_quota_used_up_means_no_upload_and_no_post(tmp_path):
@@ -154,7 +188,7 @@ def world(tmp_path, monkeypatch, make_post, store):
         if not dry_run:
             w.live.insert(0, {"id": media, "caption": post.caption, "permalink": "https://ig/" + media,
                               "timestamp": w.now.strftime("%Y-%m-%dT%H:%M:%S+0000")})
-        return publish.Result("u", "C1", None if dry_run else media, None if dry_run else "https://ig/" + media)
+        return publish.Result(["u"], "C1", None if dry_run else media, None if dry_run else "https://ig/" + media)
     monkeypatch.setattr(publish, "post_one", fake_post_one)
     monkeypatch.setenv("AUTO_PUBLISH", "true")
     monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
@@ -164,14 +198,15 @@ def world(tmp_path, monkeypatch, make_post, store):
 
 
 def test_two_slots_two_posts_and_no_more(world):
-    world.preview(MORNING, number=1)
+    world.preview(MORNING, number=1, style="single")
     assert world.cloud(MORNING) == 0
     assert world.cloud(MORNING) == 0                               # the same slot again: nothing
     world.now += timedelta(hours=10, minutes=30)
     world.preview(EVENING, number=2, sentence="A quite different story takes the evening place, with other people and other places in it.")
     assert world.cloud(EVENING) == 0
     assert world.posted == [(MORNING, False), (EVENING, False)]
-    assert [(p["slot"], p["number"]) for p in world.posts()] == [(MORNING, 1), (EVENING, 2)]
+    assert [(p["slot"], p["number"], p["style"]) for p in world.posts()] == [(MORNING, 1, "single"), (EVENING, 2, "carousel")]
+    assert world.posts()[1]["experiment"] == {"name": "cover", "arm": "colour"} and world.posts()[1]["war"] is False
 
 
 def test_too_close_or_too_late_is_skipped_not_posted(world):
@@ -359,6 +394,6 @@ def test_changed_image_gets_a_new_url(tmp_path):
     post = a_post(tmp_path)
     _, first = run(fake_instagram()[0], post, dry_run=True)
     _, same = run(fake_instagram()[0], post, dry_run=True)
-    post.image.write_bytes(b"\xff\xd8changed")
+    post.images[0].write_bytes(b"\xff\xd8changed")
     _, changed = run(fake_instagram()[0], post, dry_run=True)
     assert first == same and changed != first

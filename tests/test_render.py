@@ -92,3 +92,50 @@ def test_finished_page_reports_what_it_shows_and_highlight_is_one_stroke(rendere
     assert shown["number"] == "No. 002"
     from worldline.check import _image_problems
     assert _image_problems(tmp_path / "p.jpg") == []
+
+
+def random_draft(rng, carousel):
+    """A post at the very limits the writer is allowed, in long words."""
+    from worldline.write import LIMITS, SLACK
+
+    def text(name, most):
+        while True:
+            t = " ".join(rng.choice(VOCAB) for _ in range(rng.randint(5, LIMITS.get(name, 20) + SLACK))).capitalize()
+            if len(t) <= most:
+                return t
+    hook = text("hook", 80)
+    p = {"style": "carousel" if carousel else "single", "cover": rng.choice(["colour", "paper"]), "label": "Conflict", "accent": "#8E2B2B",
+         "outlets": ["Al Jazeera", "BBC", "DW", "France 24", "Guardian", "NPR"][:rng.randint(2, 6)],
+         "hook": hook, "highlight": " ".join(hook.split()[1:4]), "sub": text("sub", 190) + "."}
+    if carousel:
+        p |= {k: text(k, m) for k, m in (("what_head", 60), ("what_text", 230), ("why_head", 66), ("why_text", 210))}
+        p["sides"] = [{"who": w, "text": text("side", 130)} for w in ("European Commission", "Russia")] if rng.random() < .6 else []
+    return p
+
+
+@pytest.mark.parametrize("carousel", [True, False])
+def test_random_slides_fit_and_show_exactly_the_verified_text(renderer, tmp_path, carousel):
+    from worldline import slides
+    from worldline.check import _image_problems, _norm
+    rng = random.Random(7)
+    for k in range(6 if carousel else 14):
+        for spec in slides.specs(random_draft(rng, carousel)):
+            out = tmp_path / "s.jpg" if k < 2 else None
+            r = renderer.slide(spec, out)
+            assert r["fits"] and r["size"] >= spec["min"]
+            assert [_norm(t) for t in r["texts"]] == [_norm(t) for t in slides.texts(spec)]
+            if out:
+                assert _image_problems(out) == []
+
+
+def test_a_slide_that_cannot_fit_is_refused(renderer):
+    from worldline import slides
+    p = random_draft(random.Random(1), False) | {"hook": "Intergovernmental decarbonisation " * 6, "highlight": "x y"}
+    with pytest.raises(render.OverflowError_):
+        renderer.slide(slides.specs(p)[0])
+
+
+def test_every_accent_is_readable_with_cream():
+    from worldline import config, slides
+    for colour in config.load().accents.values():
+        assert slides.contrast(slides.readable(colour), slides.CREAM) >= 4.5

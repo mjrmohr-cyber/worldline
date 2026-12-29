@@ -8,7 +8,8 @@ from pathlib import Path
 from .config import ROOT
 
 PATH = ROOT / "data" / "history.json"
-META_KEYS = ("date", "slot", "number", "sentence", "category", "outlets", "links", "vector")
+EXTRA = ("hook", "style", "kind_of_story", "war", "experiment")   # for variety and for the results
+META_KEYS = ("date", "slot", "number", "sentence", "category", "outlets", "links", "vector", *EXTRA)
 
 
 def load(path: Path = PATH) -> dict:
@@ -81,6 +82,7 @@ def record_published(data: dict, meta: dict, media_id: str, permalink: str | Non
         "outlets": meta["outlets"],
         "links": meta["links"],
         "vector": meta["vector"],
+        **{k: meta[k] for k in EXTRA if meta.get(k) is not None},
         "media_id": media_id,
         "permalink": permalink,
         "published_at": published_at or datetime.now(timezone.utc).isoformat(),

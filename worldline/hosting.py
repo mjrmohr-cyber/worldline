@@ -100,6 +100,41 @@ def upload(hosting: dict, image: Path, name: str) -> str:
     return public_url(hosting, name)
 
 
+def upload_all(hosting: dict, files: dict[str, Path]) -> list[str]:
+    """Commit all images of a post at once (one commit, so one Pages build); return their public URLs."""
+    if "OWNER" in hosting["repo"]:
+        raise HostingError("Set [hosting] repo and base_url in config.toml first.")
+    git, ref = f"{API}/repos/{hosting['repo']}/git", f"heads/{hosting['branch']}"
+
+    with httpx.Client(headers=_headers(), timeout=120) as c:
+        def call(method: str, path: str, **kw) -> dict:
+            r = c.request(method, f"{git}/{path}", **kw)
+            if r.status_code not in (200, 201):
+                raise HostingError(f"GitHub upload failed: HTTP {r.status_code} {r.json().get('message', '')}")
+            return r.json()
+
+        blobs = {name: call("POST", "blobs", json={"content": base64.b64encode(p.read_bytes()).decode(),
+                                                   "encoding": "base64"})["sha"] for name, p in files.items()}
+        for attempt in range(4):
+            head = call("GET", f"ref/{ref}")["object"]["sha"]
+            base = call("GET", f"commits/{head}")["tree"]["sha"]
+            tree = call("POST", "trees", json={"base_tree": base, "tree": [
+                {"path": f"{hosting['folder']}/{n}", "mode": "100644", "type": "blob", "sha": sha}
+                for n, sha in blobs.items()]})["sha"]
+            if tree == base:   # already there
+                break
+            commit = call("POST", "commits", json={"message": f"Add post images {next(iter(files))}",
+                                                   "tree": tree, "parents": [head]})["sha"]
+            try:
+                call("PATCH", f"refs/{ref}", json={"sha": commit, "force": False})
+                break
+            except HostingError:   # another commit landed first: build on top of it
+                if attempt == 3:
+                    raise
+                time.sleep(2 * (attempt + 1))
+    return [public_url(hosting, n) for n in files]
+
+
 def check_image_url(url: str) -> tuple[bool, str]:
     """True when the URL answers 200 with Content-Type image/jpeg."""
     try:

@@ -14,7 +14,8 @@ import httpx
 from .config import Config, Feed
 
 log = logging.getLogger(__name__)
-UA = "WorldlineBot/1.0 (RSS reader; one request per feed per day)"
+UA = "WorldlineBot/1.0 (RSS reader; one request per feed per run)"
+MAX_SUMMARY = 1500
 _TAG = re.compile(r"<[^>]+>")
 _WS = re.compile(r"\s+")
 
@@ -57,9 +58,11 @@ def parse_feed(feed: Feed, content: bytes, now: datetime, window: timedelta) -> 
         title = clean(e.get("title", ""))
         if not title:
             continue
-        summary = clean(e.get("summary", "") or e.get("description", ""))
-        if len(summary) > 600:
-            summary = summary[:600].rsplit(" ", 1)[0] + "…"
+        # Only what the feed itself publishes. Article pages are never read: several outlets forbid AI use of them.
+        summary = max([clean(e.get("summary", "") or e.get("description", ""))]
+                      + [clean(c.get("value", "")) for c in e.get("content", [])], key=len)
+        if len(summary) > MAX_SUMMARY:
+            summary = summary[:MAX_SUMMARY].rsplit(" ", 1)[0] + "…"
         items.append(Item(feed.short, title, summary, e.get("link", ""), published))
     return items
 

@@ -26,6 +26,27 @@ def test_crime_and_court_cases_are_last_resort():
     assert titles == ["G20 agrees debt relief deal", "Strikes cut bridge to Crimea", "Ex-councillor jailed for life"]
 
 
+def test_after_a_war_story_others_go_first_but_never_below_the_bar():
+    def titles(recent, *stories):
+        return [r.story.items[0].title for r in triage.order(list(stories), 4, recent)[0]]
+    war = triage.Rated(story("Strikes hit port", ["BBC", "DW", "NPR"]), 5, "conflict", "", True)
+    deal, small = rated("Debt deal signed", 4, "economy"), rated("Local vote", 3, "geopolitics")
+    old_war, calm = {"category": "Conflict"}, {"category": "Economy", "war": False, "kind_of_story": "economy"}
+    assert titles([calm, old_war], war, deal, small) == ["Debt deal signed", "Strikes hit port"]
+    assert titles([{"war": True}, calm], war, deal) == ["Debt deal signed", "Strikes hit port"]
+    assert titles([{"war": True}, calm, calm], war, deal) == ["Strikes hit port", "Debt deal signed"]   # two others since
+    assert titles([old_war], war, small) == ["Strikes hit port"]                  # nothing else is big enough
+    climate = rated("Climate pact agreed", 4, "climate", ("BBC", "DW"))
+    assert titles([calm], deal, climate) == ["Climate pact agreed", "Debt deal signed"]
+
+
+def test_one_war_story_a_day_at_most():
+    war, deal = triage.Rated(story("Strikes", ["BBC", "DW"]), 5, "conflict", "", True), rated("Deal", 4, "economy")
+    assert triage.limit_war([war, deal], [{"war": False}], 1) == ([war, deal], [])
+    assert triage.limit_war([war, deal], [{"war": True}], 1)[0] == [deal]
+    assert triage.limit_war([war], [{"category": "Conflict"}], 1)[0] == []      # then the slot is skipped
+
+
 def test_nothing_big_means_skip_the_day():
     queue, notes = triage.order([
         rated("Pop star dies", 2, "culture"),
@@ -53,7 +74,7 @@ def test_evening_never_repeats_the_mornings_event(monkeypatch):
                             {"id": 2, "significance": 4, "kind": "economy", "repeat": False, "reason": ""}]}
     monkeypatch.setattr(triage, "structured_call", fake)
     s1, s2 = story("World reacts to ceasefire", ["BBC", "DW"]), story("Debt deal signed", ["BBC", "DW"])
-    queue, notes = triage.triage([s1, s2], "sonnet", 4, ["Two countries agree a ceasefire."])
+    queue, notes = triage.triage([s1, s2], "sonnet", 4, [{"sentence": "Two countries agree a ceasefire."}])
     assert "Two countries agree a ceasefire." in seen["user"]
     assert [r.story for r in queue] == [s2] and "same event" in notes[0]
 

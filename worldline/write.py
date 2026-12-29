@@ -2,91 +2,164 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
+from . import facts
 from .config import CATEGORIES
 from .llm import structured_call
 from .pick import Story
 from .typography import smarten
 
 MAX_PER_OUTLET = 3
-MAX_CHARS = 210  # what reliably fits 7 lines at the 64px minimum in Instrument Serif
+MAX_CHARS = 180
+LIMITS = {"hook": 12, "sub": 26, "what_head": 9, "what_text": 32, "why_head": 10, "why_text": 30, "question": 22}
+SLACK = 2   # words of grace: the layout has the last word on what fits
 JUDGMENT_WORDS = {
     "shocking", "historic", "unprecedented", "stunning", "devastating", "horrific", "tragic",
     "brutal", "dramatic", "massive", "huge", "incredible", "landmark", "controversial", "explosive",
     "slammed", "blasted", "chaos", "outrage", "outrageous", "bombshell", "terrifying", "heartbreaking",
 }
 
-SYSTEM = """You are the editor of WORLDLINE, a daily one-sentence world news brief.
-Voice: calm, precise, neutral, like a wire-service editor with good taste. No opinions, no clickbait, no emoji.
+SYSTEM = """You are the editor of WORLDLINE, a world news brief on Instagram.
+Voice: calm, precise, neutral, like a wire-service editor with good taste. Plain English. No opinions, no clickbait, no emoji.
 
-You receive numbered source items (outlet, headline, summary) about one news event. Use ONLY facts in them.
+You receive a numbered list of confirmed facts about one news event. Use ONLY these facts. Facts marked RELATED EVENT are
+about connected events: use them only for background, and never present two events as one.
 
-Write the sentence:
-- Exactly one sentence, 18 to 30 words and at most 210 characters, present tense, active voice, ending with a full stop.
-- Cover who, what, where, and why it matters.
-- Every fact (every name, number, place, claim) must appear in items from at least 2 DIFFERENT outlets. If a detail appears in only one outlet, leave it out. Prefer the version of a figure that 2+ outlets agree on; if they disagree, use no figure.
-- Do not add background from your own knowledge, even if it is well known (e.g. that a city is a capital, or who is fighting whom), unless items from 2+ outlets state it.
-- Never mention the news outlets, the source items, or this brief itself, in the sentence or in caption_context.
+Rules for every piece of text:
+- Add nothing: no name, number, place, date, title, cause, link or detail that the facts do not state, and no stronger wording. Do not join two facts with a cause, contrast or time order that no fact states.
+- No background from your own knowledge, even if it is well known (e.g. that a city is a capital, or who is fighting whom).
+- Never mention news outlets, "facts", or this brief itself.
 - No speculation, no judgment or loaded words (e.g. "shocking", "historic", "brutal", "landmark").
-- Politics and conflict: describe actions, not motives. Attribute contested claims ("Ukraine says…").
-- Sensitive stories (deaths, disasters, attacks, crimes): factual, restrained wording, no graphic detail; set sensitive=true.
+- Politics and conflict: describe actions, not motives. Attribute contested claims ("Ukraine says…"). Report what someone says as their words, never as the reason they acted.
+- Sensitive stories (deaths, disasters, attacks, crimes, war): factual, restrained wording, no graphic detail; set sensitive=true.
 
-Other fields:
-- highlight: 2 to 4 consecutive words copied EXACTLY from the sentence that carry the news.
+The cover:
+- hook: 5 to 12 words, at most 72 characters. The single most concrete, telling fact, as a plain statement. Never a question, never a teaser that hides the news. It must be true and fair read on its own.
+- highlight: 2 or 3 consecutive words copied EXACTLY from the hook that carry the news.
+- sub: one sentence, at most 26 words, adding the most useful fact the hook leaves out.
+
+The slides (a carousel). Each must add facts the cover does not have:
+- what_head: at most 9 words, the key development. what_text: 1 or 2 sentences, at most 32 words, with the detail.
+- sides: either an empty list, or exactly 2 entries {who, text} giving what two different parties say or do. who: at most 3 words. text: one sentence, at most 20 words.
+- why_head: at most 10 words, a consequence or wider effect that the facts state. why_text: at most 30 words more on it, or "".
+- Make the slides whenever the facts hold enough for them: at least one fact for what and another for why beyond the hook. "Why" must be an effect on people or countries, a reaction by someone else, or a stated consequence. The same person repeating or promising the same thing is not a why.
+- If they do not hold enough for BOTH a what slide and a why slide, set what_head, what_text, why_head and why_text to "" and sides to []. A single image is then used. That is normal: never pad, repeat yourself, or stretch a fact to fill a slide.
+
+The caption:
+- sentence: the first line. One sentence, 12 to 26 words, present tense, active voice, ending with a full stop: who, what, where. Do not copy the hook word for word.
+- caption_context: 2 to 3 short sentences that add to the sentence instead of repeating it.
+- question: one short, genuine, open question about the issue that people could reasonably disagree on, neutral in wording and assuming nothing the facts do not state. Use "" for sensitive stories and whenever no good question exists. Never "What do you think?".
+- hashtags: 2 or 3 plain, neutral hashtags without the # sign (e.g. Serbia, WorldNews).
+
+Also:
 - category: one of World, Politics, Conflict, Economy, Climate, Science, Tech, Health, Culture, Sport.
-- alt_text: a plain description of the image for screen readers, e.g. 'Newsprint-style card reading: "<sentence>"'.
-- caption_context: 2 to 3 short sentences of background, same sourcing rule (2+ outlets per fact), same voice.
-- hashtags: 3 to 5 plain, neutral hashtags without the # sign (e.g. Ukraine, Russia, WorldNews). No slogans.
-- sources: the item numbers you actually relied on (they must span at least 2 outlets)."""
+- facts_used: the numbers of the facts you used."""
 
-SCHEMA = {
-    "type": "object",
-    "properties": {
-        "sentence": {"type": "string"},
-        "highlight": {"type": "string"},
-        "category": {"type": "string", "enum": CATEGORIES},
-        "sensitive": {"type": "boolean"},
-        "alt_text": {"type": "string"},
-        "caption_context": {"type": "string"},
-        "hashtags": {"type": "array", "items": {"type": "string"}},
-        "sources": {"type": "array", "items": {"type": "integer"}},
-    },
-    "required": ["sentence", "highlight", "category", "sensitive", "alt_text",
-                 "caption_context", "hashtags", "sources"],
-    "additionalProperties": False,
+_S = {"type": "string"}
+_SIDE = {"type": "object", "properties": {"who": _S, "text": _S}, "required": ["who", "text"], "additionalProperties": False}
+_PROPS = {
+    "hook": _S, "highlight": _S, "sub": _S, "what_head": _S, "what_text": _S,
+    "sides": {"type": "array", "items": _SIDE}, "why_head": _S, "why_text": _S,
+    "sentence": _S, "caption_context": _S, "question": _S,
+    "hashtags": {"type": "array", "items": _S},
+    "category": {"type": "string", "enum": CATEGORIES},
+    "sensitive": {"type": "boolean"},
+    "facts_used": {"type": "array", "items": {"type": "integer"}},
 }
+SCHEMA = {"type": "object", "properties": _PROPS, "required": list(_PROPS), "additionalProperties": False}
 
 
 @dataclass
 class Draft:
-    sentence: str
+    hook: str
     highlight: str
+    sub: str
+    sentence: str
+    caption_context: str
     category: str
     sensitive: bool
-    alt_text: str
-    caption_context: str
     hashtags: list[str]
     source_ids: list[int]
-    problems: list[str] = field(default_factory=list)
+    what_head: str = ""
+    what_text: str = ""
+    sides: list[dict] = field(default_factory=list)
+    why_head: str = ""
+    why_text: str = ""
+    question: str = ""
+    problems: list[tuple[str, str]] = field(default_factory=list)   # (part, what is wrong)
+
+    @property
+    def carousel(self) -> bool:
+        return bool(self.what_head and self.what_text and self.why_head)
+
+    def parts(self) -> dict[str, str]:
+        """Every piece of text by name. Each is fact-checked, and a bad one can be blamed and removed."""
+        p = {"hook": self.hook, "sub": self.sub, "sentence": self.sentence}
+        if self.carousel:
+            p["what"] = f"{_stop(self.what_head)} {self.what_text}"
+            p |= {f"side{n}": f"{s['who']}: {s['text']}" for n, s in enumerate(self.sides, 1)}
+            p["why"] = f"{_stop(self.why_head)} {self.why_text}".strip()
+        p |= {f"context{n}": s for n, s in enumerate(split_sentences(self.caption_context), 1)}
+        if self.question:
+            p["question"] = self.question
+        return {k: v for k, v in p.items() if v}
+
+    def without(self, bad: set[str]) -> "Draft | None":
+        """This draft minus the named parts, or None if what is left could not stand. Only ever removes text."""
+        lines = split_sentences(self.caption_context)
+        keep = [s for n, s in enumerate(lines, 1) if f"context{n}" not in bad]
+        single = bool(bad & {"what", "why"}) or not self.carousel
+        if not bad or not bad <= set(self.parts()) or bad & {"hook", "sentence"} or not keep:
+            return None
+        d = replace(self, caption_context=" ".join(keep), problems=[])
+        if "question" in bad:
+            d.question = ""
+        if "sub" in bad:
+            d.sub = self.sentence if single else ""   # the caption's first line can stand in on a single image
+        if single:
+            d.what_head = d.what_text = d.why_head = d.why_text = ""
+        if single or bad & {"side1", "side2"}:
+            d.sides = []
+        return d
+
+
+def _stop(s: str) -> str:
+    return s if s.endswith((".", "!", "?", "\u201d")) else s + "."
 
 
 def numbered_items(story: Story) -> list:
     """The items shown to the model, capped per outlet, newest first. Index 0 is item [1]."""
     per: dict[str, int] = {}
-    out = []
+    out: list = []
     for it in sorted(story.items, key=lambda i: i.published, reverse=True):
         if per.get(it.outlet, 0) >= MAX_PER_OUTLET:
             continue
+        if any(same_copy(it, seen) for seen in out):
+            continue
         per[it.outlet] = per.get(it.outlet, 0) + 1
         out.append(it)
+    for it in story.related:
+        if it not in out and not any(same_copy(it, seen) for seen in out):
+            out.append(it)
     return out
 
 
-def source_block(items) -> str:
+def same_copy(a, b) -> bool:
+    """Two outlets running the same agency text are one source, not two: only the first is used."""
+    if a.outlet == b.outlet:
+        return False
+    x, y = (words(f"{i.title} {i.summary}".lower()) for i in (a, b))
+    x, y = ({tuple(w[n:n + 3]) for n in range(len(w) - 2)} for w in (x, y))
+    return bool(x and y) and len(x & y) / min(len(x), len(y)) > 0.5
+
+
+def source_block(items, own: int | None = None) -> str:
+    """The numbered items. Those after the first `own` are related coverage."""
     lines = []
     for n, it in enumerate(items, 1):
-        lines.append(f"[{n}] Outlet: {it.outlet}\n    Headline: {it.title}\n    Summary: {it.summary or '(none)'}")
+        mark = " (RELATED)" if own is not None and n > own else ""
+        lines.append(f"[{n}] Outlet: {it.outlet}{mark}\n    Headline: {it.title}\n    Summary: {it.summary or '(none)'}")
     return "\n".join(lines)
 
 
@@ -188,12 +261,16 @@ def _source_proper_nouns(bodies) -> set[str]:
     return found
 
 
+def _by_outlet(items) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for it in items:
+        out[it.outlet] = out.get(it.outlet, "") + " " + _normalise(it.title + ". " + it.summary).replace(",", "")
+    return out
+
+
 def unsupported_terms(text: str, items) -> list[str]:
     """Terms not found in items from at least 2 different outlets."""
-    by_outlet: dict[str, str] = {}
-    for it in items:
-        body = _normalise(it.title + ". " + it.summary).replace(",", "")
-        by_outlet[it.outlet] = by_outlet.get(it.outlet, "") + " " + body
+    by_outlet = _by_outlet(items)
     proper = _source_proper_nouns(by_outlet.values())
     bad = []
     for term in fact_terms(text, proper):
@@ -205,29 +282,72 @@ def unsupported_terms(text: str, items) -> list[str]:
     return sorted(set(bad))
 
 
-def check(d: Draft, items) -> list[str]:
-    p = []
+def _new_words(text: str, other: str) -> float:
+    """Share of the text's meaningful words that the other text does not already have."""
+    from .pick import tokens
+    mine, theirs = set(tokens(text)), set(tokens(other))
+    return len(mine - theirs) / len(mine) if mine else 0.0
+
+
+def check(d: Draft, items) -> list[tuple[str, str]]:
+    p: list[tuple[str, str]] = []
     n = len(words(d.sentence))
-    if not 18 <= n <= 30:
-        p.append(f"sentence has {n} words; it must have 18-30")
+    if not 12 <= n <= 26 + SLACK:
+        p.append(("sentence", f"has {n} words; it must have 12-26"))
     if len(d.sentence) > MAX_CHARS:
-        p.append(f"sentence has {len(d.sentence)} characters; it must have at most {MAX_CHARS} (use shorter words)")
+        p.append(("sentence", f"has {len(d.sentence)} characters; it must have at most {MAX_CHARS}"))
     if not single_sentence(d.sentence):
-        p.append("sentence must be exactly one sentence ending in a full stop")
-    if not highlight_ok(d.sentence, d.highlight):
-        p.append(f"highlight '{d.highlight}' must be 2-4 words copied exactly from the sentence")
+        p.append(("sentence", "must be exactly one sentence ending in a full stop"))
+    if len(words(d.hook)) < 5:
+        p.append(("hook", "must have at least 5 words"))
+    if len(d.hook) > 80:
+        p.append(("hook", f"has {len(d.hook)} characters; it must have at most 72"))
+    if "?" in d.hook or "!" in d.hook or "…" in d.hook:
+        p.append(("hook", "must be a plain statement"))
+    if not highlight_ok(d.hook, d.highlight):
+        p.append(("hook", f"highlight '{d.highlight}' must be 2-4 words copied exactly from the hook"))
+    if not d.carousel and not d.sub:
+        p.append(("sub", "is missing"))
+    if not d.caption_context:
+        p.append(("sentence", "caption_context is missing"))
+    if d.question and (not d.question.endswith("?") or d.question.count("?") != 1):
+        p.append(("question", "must be a single question"))
+    if d.question and d.sensitive:
+        p.append(("question", "sensitive stories never ask a question"))
+    where = {"what_head": "what", "what_text": "what", "why_head": "why", "why_text": "why"}
+    for name, most in LIMITS.items():
+        if name in where and not d.carousel:
+            continue
+        got = len(words(getattr(d, name)))
+        if got > most + SLACK:
+            p.append((where.get(name, name), f"{name} has {got} words; it must have at most {most}"))
+    if d.sides and len(d.sides) != 2:
+        p.append(("side1", "sides must be empty or have exactly 2 entries"))
+    if d.carousel:
+        for k, s in enumerate(d.sides, 1):
+            if len(words(s["who"])) > 4 or len(words(s["text"])) > 20 + SLACK:
+                p.append((f"side{k}", "is too long"))
+        parts = d.parts()
+        if _new_words(parts["what"], d.hook) < 0.4:
+            p.append(("what", "only repeats the cover; add new facts or leave the slides empty"))
+        if _new_words(parts["why"], d.hook + " " + parts["what"]) < 0.4:
+            p.append(("why", "only repeats earlier slides; add new facts or leave the slides empty"))
     if d.category not in CATEGORIES:
-        p.append(f"category '{d.category}' is not allowed")
-    loaded = sorted({w.strip(".,;:").lower() for w in d.sentence.split()} & JUDGMENT_WORDS)
-    if loaded:
-        p.append(f"remove judgment words: {', '.join(loaded)}")
+        p.append(("", f"category '{d.category}' is not allowed"))
     if len(outlets_for(d.source_ids, items)) < 2:
-        p.append("sources must span at least 2 different outlets")
-    for label, text in (("sentence", d.sentence), ("caption_context", d.caption_context)):
+        p.append(("", "sources must span at least 2 different outlets"))
+    for part, text in d.parts().items():
+        loaded = sorted({w.strip(".,;:?").lower() for w in text.split()} & JUDGMENT_WORDS)
+        if loaded:
+            p.append((part, f"remove judgment words: {', '.join(loaded)}"))
         bad = unsupported_terms(text, items)
         if bad:
-            p.append(f"{label}: these names/numbers are not in 2+ outlets: {', '.join(bad)}")
+            p.append((part, f"these names/numbers are not in 2+ outlets: {', '.join(bad)}"))
     return p
+
+
+def as_text(problems: list[tuple[str, str]]) -> list[str]:
+    return [f"{part}: {what}" if part else what for part, what in problems]
 
 
 # ---------------------------------------------------------------- the call
@@ -235,22 +355,33 @@ def check(d: Draft, items) -> list[str]:
 def write(story: Story, model: str, *,
           feedback: list[str] | None = None, previous: Draft | None = None) -> tuple[Draft, list]:
     items = numbered_items(story)
-    user = "Source items:\n\n" + source_block(items)
+    if story.facts is None:   # once per story: a rewrite works from the same facts
+        story.facts = facts.shared(items, model, own_count(story, items))
+    if sum(not f["related"] for f in story.facts) < facts.FEWEST:
+        raise ValueError("too few facts are shared by 2+ outlets")
+    user = "Confirmed facts:\n\n" + facts.block(story.facts)
     if feedback and previous:
-        user += ("\n\nYour previous draft was rejected.\nPrevious sentence: " + previous.sentence +
-                 "\nPrevious context: " + previous.caption_context +
-                 "\nProblems:\n- " + "\n- ".join(feedback) +
-                 "\n\nWrite a corrected version that fixes every problem. Drop any detail you cannot source to 2+ outlets.")
+        user += ("\n\nYour previous draft was rejected.\n" +
+                 "\n".join(f"{k}: {v}" for k, v in previous.parts().items()) +
+                 "\n\nProblems:\n- " + "\n- ".join(feedback) +
+                 "\n\nWrite a corrected version that fixes every problem. Drop any detail the facts do not state, and add no new ones.")
     data = structured_call(model, SYSTEM, user, SCHEMA)
+    text = {k: smarten(data[k]) for k in ("hook", "highlight", "sub", "what_head", "what_text", "why_head", "why_text",
+                                          "sentence", "caption_context", "question")}
     d = Draft(
-        sentence=smarten(data["sentence"]),
-        highlight=smarten(data["highlight"]),
-        category=data["category"],
-        sensitive=bool(data["sensitive"]),
-        alt_text=data["alt_text"].strip(),
-        caption_context=smarten(data["caption_context"]),
-        hashtags=[h.strip().lstrip("#").replace(" ", "") for h in data["hashtags"] if h.strip()][:5],
-        source_ids=[int(i) for i in data["sources"]],
+        **text, category=data["category"], sensitive=bool(data["sensitive"]),
+        sides=[{"who": smarten(s["who"]).rstrip(":"), "text": smarten(s["text"])} for s in data["sides"]],
+        hashtags=[h.strip().lstrip("#").replace(" ", "") for h in data["hashtags"] if h.strip()],
+        source_ids=sorted({i for n in data["facts_used"] if 1 <= n <= len(story.facts) for i in story.facts[n - 1]["items"]}),
     )
+    if d.sensitive:
+        d.question = ""
+    if not d.carousel:
+        d = replace(d, what_head="", what_text="", why_head="", why_text="", sides=[])
     d.problems = check(d, items)
     return d, items
+
+
+def own_count(story: Story, items) -> int:
+    """How many of the numbered items are about the story itself; the rest are related coverage."""
+    return sum(any(i is s for s in story.items) for i in items)

@@ -2,6 +2,7 @@
 
   control.json   the pause switch
   slots.json     what happened in each slot, recent failures, and a post whose result is not yet settled
+  results.json   how each post did, and what the 4-week test shows so far (see results.py)
   alert.json     written only when the owner needs to know something; Claude messages them when it changes
 
 If the pause switch cannot be read, nothing is posted.
@@ -13,7 +14,7 @@ from datetime import datetime, timezone
 
 from . import hosting as gh
 
-CONTROL, SLOTS, ALERT = "control.json", "slots.json", "alert.json"
+CONTROL, SLOTS, ALERT, RESULTS = "control.json", "slots.json", "alert.json", "results.json"
 KEEP = 60
 
 
@@ -58,6 +59,14 @@ def save_slots(hosting: dict, s: dict, message: str) -> None:
     s["slots"] = dict(sorted(s.get("slots", {}).items())[-KEEP:])
     s["failures"] = s.get("failures", [])[-10:]
     _write(hosting, SLOTS, s, message)
+
+
+def results(hosting: dict) -> dict:
+    return _read(hosting, RESULTS) or {}
+
+
+def save_results(hosting: dict, data: dict) -> None:
+    _write(hosting, RESULTS, data, "Record results")
 
 
 def failures_in_a_row(s: dict, ctl: dict) -> int:

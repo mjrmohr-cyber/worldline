@@ -1,98 +1,210 @@
-"""A bad background line is removed and everything is checked again; nothing else gets through."""
+"""Unsupported text is removed and everything is checked again. Too few facts for slides: a single image instead."""
+import hashlib
 import json
 from datetime import date, datetime, timezone
 from types import SimpleNamespace
 
 import pytest
 
-from worldline import check, cli, config, slots, verify, write
+from worldline import check, cli, config, facts, render, slots, triage, verify, write
+from worldline.pick import Story
 from worldline.sources import Item
 from worldline.write import Draft
 
-SENTENCE = ("Russian attacks kill at least 12 people across Ukraine, officials say, as strikes hit homes "
-            "and power sites in several regions of the country.")
-GOOD = "Officials say the strikes hit homes in Ukraine."
-META = "This brief includes only the information shared across the source reports."
+TEXT = ("Congress passed the chip bill unanimously. Trump will not sign the bill but lets it proceed. The bill limits chip exports "
+        "to China. China objects to the bill. Allies are asked to restrict exports. Farmers may lose sales.")
 
 
-def items():
-    text = "Russian attacks kill at least 12 people across Ukraine, officials say. The strikes hit homes in Ukraine."
-    return [Item(outlet=o, title=text, summary=text, link="https://x/" + o,
-                 published=datetime(2026, 12, 27, 12, tzinfo=timezone.utc)) for o in ("DW", "Al Jazeera")]
+def hash_of(s):
+    return hashlib.sha256(s.encode()).hexdigest()
 
 
-def draft(context=f"{GOOD} {META}", sentence=SENTENCE):
-    d = Draft(sentence, "attacks kill", "Conflict", True, "alt", context, ["Ukraine"], [1, 2])
+def items(n=2):
+    # Different word order per outlet, as in real reporting.
+    bits = TEXT.split(". ")
+    return [Item(outlet=o, title=o, summary=". ".join(sorted(bits, key=lambda s: hash_of(o + s))), link="https://x/" + o, published=datetime(2026, 12, 27, 12, tzinfo=timezone.utc))
+            for o in ("DW", "BBC", "NPR")[:n]]
+
+
+def draft(**kw):
+    base = dict(hook="Trump will not sign the chip bill", highlight="will not sign", sub="Congress passed it unanimously.",
+                sentence="Trump will not sign the chip bill passed by Congress, but he lets it proceed without him.",
+                caption_context="China objects to the bill. Allies are asked to restrict exports.", category="Tech", sensitive=False,
+                hashtags=["AI"], source_ids=[1, 2], what_head="Congress passed it unanimously", what_text="It limits chip exports to China.",
+                sides=[{"who": "Trump", "text": "Lets it proceed."}, {"who": "China", "text": "Objects to it."}],
+                why_head="Allies are asked to restrict exports", why_text="Farmers may lose sales.", question="Should countries limit chip exports?")
+    d = Draft(**{**base, **kw})
     d.problems = write.check(d, items())
     return d
 
 
-def claim(part, n, ids):
-    return {"part": part, "context_sentence": n, "claim": "c", "supporting_items": ids}
+def test_a_good_draft_has_no_problems():
+    assert draft().problems == [] and draft().carousel
 
 
-def report(monkeypatch, d, claims, neutrality=()):
-    monkeypatch.setattr(verify, "structured_call",
-                        lambda *a: {"claims": claims, "neutrality_problems": list(neutrality)})
-    return verify.verify(d, items(), "m")
-
-
-def test_only_the_bad_context_line_is_removed(monkeypatch):
-    d = draft()
-    r = report(monkeypatch, d, [claim("sentence", 0, [1, 2]), claim("context", 1, [1, 2]), claim("context", 2, [])])
-    assert not r.ok
-    t = verify.without_bad_context(d, r, items())
-    assert t.caption_context == GOOD and t.sentence == d.sentence and not t.problems
-
-
-@pytest.mark.parametrize("claims,neutrality", [
-    ([claim("sentence", 0, [1]), claim("context", 2, [])], []),       # the sentence itself is wrong
-    ([claim("context", 2, [])], ["loaded word"]),                       # not only a sourcing problem
-    ([claim("context", 1, []), claim("context", 2, [])], []),           # nothing would be left
-    ([claim("context", 0, [])], []), ([claim("context", 7, [])], []),   # can't tell which line
+@pytest.mark.parametrize("change, part", [
+    ({"hook": "Will Trump sign the chip bill now?"}, "hook"), ({"highlight": "signs"}, "hook"),
+    ({"hook": "Trump will not sign the chip bill " * 3}, "hook"),
+    ({"what_text": "Senator Smith wrote the bill."}, "what"), ({"why_head": "Trump will not sign it", "why_text": ""}, "why"),
+    ({"sides": [{"who": "China", "text": "Objects."}]}, "side1"), ({"question": "Good? Bad?"}, "question"),
+    ({"sensitive": True}, "question"), ({"caption_context": "A brutal bill. China objects."}, "context1"),
+    ({"source_ids": [1]}, ""),
 ])
-def test_anything_else_is_still_rejected(monkeypatch, claims, neutrality):
+def test_rules_name_the_part_to_blame(change, part):
+    assert part in {p for p, _ in draft(**change).problems}
+
+
+def test_removing_a_part_never_touches_the_rest():
     d = draft()
-    r = report(monkeypatch, d, claims, neutrality)
-    assert not r.ok and verify.without_bad_context(d, r, items()) is None
+    assert d.without({"context1"}).caption_context == "Allies are asked to restrict exports."
+    assert d.without({"question"}).question == "" and d.without({"question"}).carousel
+    assert d.without({"side2"}).sides == [] and d.without({"side2"}).carousel
+    single = d.without({"why"})
+    assert not single.carousel and single.hook == d.hook and single.sub == d.sub
+    assert d.without({"why", "sub"}).sub == d.sentence and d.without({"sub"}).carousel
+    assert set(single.parts()) == {"hook", "sub", "sentence", "context1", "context2", "question"}
 
 
-def test_names_only_one_outlet_has_are_trimmed_from_context_but_never_from_the_sentence():
-    d = draft(f"{GOOD} The strikes also hit Odesa.")
-    assert d.problems and verify.without_bad_context(d, None, items()).caption_context == GOOD
-    d = draft(GOOD, SENTENCE.replace("the country", "Odesa"))
-    assert d.problems and verify.without_bad_context(d, None, items()) is None
+@pytest.mark.parametrize("bad", [{"hook"}, {"sentence"}, {"sentence", "why"}, {"context1", "context2"}, {""}, {"other"}, set()])
+def test_what_cannot_be_trimmed_is_rejected(bad):
+    assert draft().without(bad) is None
+
+
+def fake_check(monkeypatch, unsupported=(), skip=(), problems=(), thin=()):
+    def call(model, system, user, schema):
+        parts = schema["properties"]["claims"]["items"]["properties"]["part"]["enum"]
+        return {"claims": [{"part": p, "claim": "c", "supporting_items": [1] if p in unsupported else [1, 2]}
+                           for p in parts if p not in skip], "problems": list(problems), "thin_slides": list(thin)}
+    monkeypatch.setattr(verify, "structured_call", call)
+
+
+def test_fact_check_covers_every_part(monkeypatch):
+    fake_check(monkeypatch)
+    assert verify.verify(draft(), items(), "m").ok
+    fake_check(monkeypatch, unsupported={"why"}, skip={"what", "question"}, problems=[{"part": "hook", "problem": "loaded"}])
+    assert {p for p, _ in verify.verify(draft(), items(), "m").flags} == {"why", "what", "hook"}
+
+
+def test_a_thin_slide_costs_the_slides_but_not_the_story(monkeypatch):
+    fake_check(monkeypatch, thin=["why"])
+    d = draft()
+    flags = verify.verify(d, items(), "m").flags
+    assert [p for p, _ in flags] == ["why"]
+    single = d.without({"why"})
+    assert not single.carousel and verify.verify(single, items(), "m").ok
+
+
+class FakeRenderer:
+    def slide(self, spec, out=None):
+        if out:
+            out.write_bytes(b"x")
+        return {"size": 150, "fits": True, "texts": []}
+
+
+def run(monkeypatch, tmp_path, flags, war=False, day=date(2026, 12, 27), drafts=draft, slot="evening"):
+    """Drive the real loop. `flags(draft)` gives the parts the fact-check rejects."""
+    seen = []
+
+    def fake_verify(d, used, model, own=None):
+        seen.append(d)
+        bad = flags(d)
+        return verify.Report([{"part": p, "claim": "c", "outlets": ["BBC", "DW"]} for p in d.parts()], [(p, "bad") for p in bad])
+    monkeypatch.setattr(write, "write", lambda *a, **k: (drafts(), items()))
+    monkeypatch.setattr(verify, "verify", fake_verify)
+    monkeypatch.setattr(check, "require_ok", lambda out: None)
+    rated = triage.Rated(Story(items()), 4, "tech", "", war)
+    cfg = config.load()
+    code = cli._preview_candidates(cfg, [rated], FakeRenderer(), tmp_path, slots.make(cfg, day, slot), 6)
+    meta = json.loads((tmp_path / "meta.json").read_text(encoding="utf-8")) if code == 0 else None
+    return code, meta, seen
+
+
+def test_enough_facts_make_a_carousel(monkeypatch, tmp_path):
+    code, meta, seen = run(monkeypatch, tmp_path, lambda d: set())
+    assert code == 0 and meta["style"] == "carousel" and len(meta["slides"]) == 5 and len(seen) == 1
+    assert meta["verified"]["cover"] == "colour" and "sub" not in meta["parts"]
+
+
+def test_an_unsupported_slide_becomes_a_single_image_checked_again(monkeypatch, tmp_path):
+    code, meta, seen = run(monkeypatch, tmp_path, lambda d: {"why"} if d.carousel else set())
+    assert code == 0 and meta["style"] == "single" and len(meta["slides"]) == 1
+    assert [d.carousel for d in seen] == [True, True, False]      # draft, rewrite, then the trimmed one in full
+    assert meta["verified"]["cover"] == "paper" and meta["verified"]["sub"]
+
+
+def test_a_trimmed_post_that_still_fails_is_not_posted(monkeypatch, tmp_path):
+    for flags in (lambda d: {"why"} if d.carousel else {"context1"}, lambda d: {"hook"}, lambda d: {"sentence", "why"}):
+        assert run(monkeypatch, tmp_path, flags)[0] == 2 and not (tmp_path / "meta.json").exists()
+
+
+def test_war_stories_and_the_no_question_version_have_no_question(monkeypatch, tmp_path):
+    _, meta, _ = run(monkeypatch, tmp_path, lambda d: set(), war=True)
+    assert meta["verified"]["question"] == "" and "question" not in meta["parts"]
+    phase2 = date(2027, 1, 12)
+    arms = {}
+    for slot in slots.NAMES:
+        _, meta, _ = run(monkeypatch, tmp_path, lambda d: set(), day=phase2, slot=slot)
+        arms[meta["experiment"]["arm"]] = bool(meta["verified"]["question"])
+    assert arms == {"with": True, "without": False}
+    _, meta, _ = run(monkeypatch, tmp_path, lambda d: set(), war=True, day=phase2)
+    assert meta["experiment"] is None      # nothing to compare, so it is not counted
+
+
+def test_text_that_cannot_fit_is_rewritten_not_posted(monkeypatch, tmp_path):
+    def too_big(self, spec, out=None):
+        raise render.OverflowError_("too much text")
+    monkeypatch.setattr(FakeRenderer, "slide", too_big)
+    code, _, seen = run(monkeypatch, tmp_path, lambda d: set())
+    assert code == 2 and seen == []
+
+
+def test_related_coverage_is_marked_and_never_counts_as_the_story():
+    a, b, far = items(3)
+    b.summary, far.summary = "Lawmakers sent the measure to the president.", "Chip makers fear a fall in orders from Asia."
+    story = Story([a, b], related=[far, a])
+    shown = write.numbered_items(story)
+    assert [i.outlet for i in shown[-1:]] == ["NPR"] and story.outlets == ["BBC", "DW"]
+    assert write.own_count(story, shown) == 2
+    block = write.source_block(shown, 2)
+    assert block.count("(RELATED)") == 1 and "NPR (RELATED)" in block
 
 
 def test_splitting_keeps_abbreviations_whole():
     assert write.split_sentences("The U.S. Navy sent a ship. Cuba objects.") == ["The U.S. Navy sent a ship.", "Cuba objects."]
 
 
-@pytest.mark.parametrize("second_check_ok", [True, False])
-def test_trimmed_post_is_fact_checked_again(monkeypatch, tmp_path, second_check_ok):
-    checked = []
+def test_the_same_agency_text_in_two_outlets_counts_once():
+    a, b, own = items(3)
+    a.summary = b.summary = "Rescue teams reached the flooded valley on Tuesday, the agency said, as rain eased across the north."
+    a.title, b.title = "Rescuers reach flooded valley", "Rescue teams reach valley hit by floods"
+    own.title, own.summary = "Flood rescuers get through", "Crews arrived in the valley after two days of rain cut every road."
+    shown = write.numbered_items(Story([a, b, own]))
+    assert len(shown) == 2 and "NPR" in {i.outlet for i in shown}
 
-    def fake_verify(d, used, model):
-        checked.append(d.caption_context)
-        good = d.caption_context == GOOD and second_check_ok
-        c = {**claim("context", 1 if d.caption_context == GOOD else 2, [1, 2] if good else []), "outlets": []}
-        return verify.Report([c], [] if good else ["context: bad"], set() if good else {c["context_sentence"]})
 
-    class Renderer:
-        def measure(self, html): pass
+def test_the_writer_sees_only_facts_that_two_outlets_share(monkeypatch):
+    a, b = items()
+    a.summary += " Senator Lindqvist spoke for 40 minutes."
+    b.summary = "The measure goes ahead although Trump keeps his pen in his pocket, to the anger of China."
+    seen = []
 
-        def post(self, html, path):
-            path.write_bytes(b"x")
-            return SimpleNamespace(rendered={}, size=80, lines=5)
-
-    monkeypatch.setattr(write, "write", lambda *a, **k: (draft(), items()))
-    monkeypatch.setattr(verify, "verify", fake_verify)
-    monkeypatch.setattr(check, "require_ok", lambda out: None)
-    story = SimpleNamespace(outlets=["DW", "Al Jazeera"], items=items(), links=[], vector={})
-    cfg = config.load()
-    code = cli._preview_candidates(cfg, [story], Renderer(), lambda *a: "", tmp_path,
-                                   slots.make(cfg, date(2026, 12, 27), "evening"), 6)
-    assert checked == [f"{GOOD} {META}", f"{GOOD} {META}", GOOD]
-    assert code == (0 if second_check_ok else 2) and (tmp_path / "meta.json").exists() == second_check_ok
-    if second_check_ok:
-        assert json.loads((tmp_path / "meta.json").read_text(encoding="utf-8"))["verified"]["context"] == GOOD
+    def call(model, system, user, schema):
+        seen.append(user)
+        if "facts" in schema["properties"]:
+            return {"facts": [{"fact": f, "items": i, "related": False} for f, i in (
+                ("Trump will not sign the chip bill", [1, 2]), ("China objects to the bill", [1, 2]),
+                ("Allies are asked to restrict exports", [2, 1]), ("Farmers may lose sales", [1]),       # one outlet only
+                ("The bill was debated by Lindqvist", [1, 2]))]}                                          # a name only one has
+        d = draft()
+        return {**{k: getattr(d, k) for k in write._PROPS if k != "facts_used"}, "facts_used": [1, 2, 3]}
+    monkeypatch.setattr(write, "structured_call", call)
+    monkeypatch.setattr(facts, "structured_call", call)
+    story = Story([a, b])
+    d, used = write.write(story, "m")
+    assert "China objects" in seen[1] and not any(x in seen[1] for x in ("Farmers", "Lindqvist", "Outlet:"))
+    assert write.outlets_for(d.source_ids, used) == ["BBC", "DW"]
+    write.write(story, "m", feedback=["x"], previous=d)
+    assert len(seen) == 3                                   # a rewrite does not ask for the facts again
+    story.facts = story.facts[:2]
+    with pytest.raises(ValueError, match="too few facts"):
+        write.write(story, "m")

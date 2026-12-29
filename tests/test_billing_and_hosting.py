@@ -67,3 +67,29 @@ def test_image_url_must_be_jpeg(monkeypatch, status, ctype, ok):
     monkeypatch.setattr(hosting.httpx, "get",
                         lambda url, **kw: httpx.Response(status, headers={"content-type": ctype}))
     assert hosting.check_image_url("https://x.github.io/w/posts/a.jpg")[0] is ok
+
+
+def test_all_images_go_up_in_one_commit_and_survive_a_race(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    calls, patches = [], []
+
+    def handler(req):
+        path = req.url.path.split("/git/")[1]
+        calls.append((req.method, path))
+        if path.startswith("ref/"):
+            return httpx.Response(200, json={"object": {"sha": "head"}})
+        if req.method == "PATCH":
+            patches.append(json.loads(req.content))
+            return httpx.Response(422 if len(patches) == 1 else 200, json={"message": "not a fast forward"})
+        return httpx.Response(201, json={"sha": path, "tree": {"sha": "base"}})
+    real = httpx.Client
+    monkeypatch.setattr(hosting.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(hosting, "github_token", lambda: "t")
+    monkeypatch.setattr(hosting, "time", SimpleNamespace(sleep=lambda s: None))
+    files = {}
+    for n in ("a.jpg", "b.jpg"):
+        (tmp_path / n).write_bytes(n.encode())
+        files[n] = tmp_path / n
+    host = {"repo": "me/w", "branch": "gh-pages", "base_url": "https://me.github.io/w", "folder": "posts"}
+    assert hosting.upload_all(host, files) == ["https://me.github.io/w/posts/a.jpg", "https://me.github.io/w/posts/b.jpg"]
+    assert calls.count(("POST", "blobs")) == 2 and len(patches) == 2 and all(p["force"] is False for p in patches)

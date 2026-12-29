@@ -1,9 +1,10 @@
-"""PUBLISH: post one image to Instagram (Instagram API with Unified Login, graph.facebook.com).
+"""PUBLISH: post one image or carousel to Instagram (Instagram API with Unified Login, graph.facebook.com).
 
 Flow, per Meta's content-publishing docs (checked against v27.0, Dec 2026):
   1. GET  /<IG_ID>/content_publishing_limit   stop if the 24h quota is used up
-  2. upload the JPEG to GitHub Pages and wait until it answers 200 image/jpeg
+  2. upload the JPEGs to GitHub Pages and wait until each answers 200 image/jpeg
   3. POST /<IG_ID>/media                      image_url, caption, alt_text -> container id
+       (carousel: one container per slide with is_carousel_item, then a CAROUSEL container holding them)
   4. GET  /<container_id>?fields=status_code  until FINISHED (timeout, backoff)
   5. POST /<IG_ID>/media_publish              creation_id -> media id   (skipped by --dry-run)
   6. GET  /<media_id>?fields=permalink        and record it in data/history.json
@@ -111,6 +112,14 @@ class Instagram:
         return self._call("POST", f"{self.user_id}/media",
                           data={"image_url": image_url, "caption": caption, "alt_text": alt_text})["id"]
 
+    def create_slide(self, image_url: str, alt_text: str) -> str:
+        return self._call("POST", f"{self.user_id}/media",
+                          data={"image_url": image_url, "is_carousel_item": "true", "alt_text": alt_text})["id"]
+
+    def create_carousel(self, slides: list[str], caption: str) -> str:
+        return self._call("POST", f"{self.user_id}/media",
+                          data={"media_type": "CAROUSEL", "children": ",".join(slides), "caption": caption})["id"]
+
     def wait_finished(self, container_id: str, timeout_s: int = 300) -> None:
         """Poll status_code with backoff until FINISHED. Meta asks for at most ~1/min over 5 min."""
         delay, waited = 5, 0
@@ -160,6 +169,27 @@ class Instagram:
             raise PublishError(f"Instagram refused to publish, and nothing went live: {first}")
         raise UnclearError(f"unclear whether the post went out (container status {status}): {first}")
 
+    # -- results (read-only) -----------------------------------------------------------
+    def followers(self) -> int:
+        return int(self._call("GET", self.user_id, params={"fields": "followers_count"})["followers_count"])
+
+    def media_counts(self, media_id: str) -> dict:
+        r = self._call("GET", media_id, params={"fields": "like_count,comments_count"})
+        return {"likes": int(r.get("like_count", 0)), "comments": int(r.get("comments_count", 0))}
+
+    def media_insights(self, media_id: str) -> dict | None:
+        """Reach and what people did, or None if the token lacks instagram_manage_insights."""
+        for metrics in ("reach,views,saved,shares,follows,profile_visits", "reach,views,saved,shares", "reach"):
+            try:
+                rows = self._call("GET", f"{media_id}/insights", params={"metric": metrics}).get("data", [])
+            except PublishError as ex:
+                if "(code 10," in str(ex):
+                    return None
+                if "(code 100," in str(ex) and metrics != "reach":   # this kind of post lacks one of them
+                    continue
+                raise
+            return {r["name"]: r["values"][0]["value"] for r in rows if r.get("values")}
+
     def permalink(self, media_id: str) -> str | None:
         try:
             return self._call("GET", media_id, params={"fields": "permalink"}).get("permalink")
@@ -172,24 +202,24 @@ class Instagram:
 class Post:
     kind: str          # "launch", "morning" or "evening"
     date: str
-    image: Path
+    images: list[Path]   # one, or a carousel in order
     caption: str
-    alt_text: str
+    alts: list[str]
     meta: dict
 
 
 @dataclass
 class Result:
-    image_url: str
+    image_urls: list[str]
     container_id: str
     media_id: str | None = None
     permalink: str | None = None
 
 
-def image_name(day: str, kind: str, image: Path) -> str:
+def image_name(day: str, kind: str, image: Path, n: int | None = None) -> str:
     """A fingerprint of the image in its name: a changed image gets a new URL, so Instagram can
     never be handed an older version still cached under the same address."""
-    return f"{day}-{kind}-{hashlib.sha256(image.read_bytes()).hexdigest()[:10]}.jpg"
+    return f"{day}-{kind}{f'-{n}' if n else ''}-{hashlib.sha256(image.read_bytes()).hexdigest()[:10]}.jpg"
 
 
 def find_live(recent: list[dict], caption_text: str) -> dict | None:
@@ -220,7 +250,7 @@ def post_one(ig: Instagram, post: Post, hosting: dict, *, dry_run: bool,
 
     `before_publish(container)` is the last word: it may raise SkipSlot to call the post off."""
     from . import hosting as gh
-    upload = upload or gh.upload
+    upload = upload or gh.upload_all
     wait_public = wait_public or gh.wait_until_public
 
     used, total = ig.publishing_quota()
@@ -228,15 +258,25 @@ def post_one(ig: Instagram, post: Post, hosting: dict, *, dry_run: bool,
     if used >= total:
         raise PublishError(f"Instagram publishing limit reached ({used}/{total} in 24h); not posting")
 
-    name = image_name(post.date, post.kind, post.image)
-    url = upload(hosting, post.image, name)
-    log.info("uploaded image: %s", url)
-    wait_public(url)
+    many = len(post.images) > 1
+    urls = upload(hosting, {image_name(post.date, post.kind, img, n if many else None): img
+                            for n, img in enumerate(post.images, 1)})
+    if not len(urls) == len(post.images) == len(post.alts):
+        raise PublishError("the images and their descriptions do not match up; not posting")
+    for url in urls:
+        log.info("uploaded image: %s", url)
+        wait_public(url)
 
-    container = ig.create_container(url, post.caption, post.alt_text)
+    if many:
+        slides = [ig.create_slide(url, alt) for url, alt in zip(urls, post.alts)]
+        for s in slides:
+            ig.wait_finished(s)
+        container = ig.create_carousel(slides, post.caption)
+    else:
+        container = ig.create_container(urls[0], post.caption, post.alts[0])
     log.info("created container %s (not published)", container)
     ig.wait_finished(container)
-    result = Result(image_url=url, container_id=container)
+    result = Result(image_urls=urls, container_id=container)
     if dry_run:
         log.info("DRY RUN: stopping before media_publish. Nothing was posted; the unused container "
                  "expires on its own within 24 hours.")

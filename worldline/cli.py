@@ -12,7 +12,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import caption, check, config, history, pick, render, slots, sources
+from . import caption, check, config, experiment, history, pick, render, slides, slots, sources
 from .config import ROOT
 
 log = logging.getLogger("worldline")
@@ -51,8 +51,8 @@ def preview(cfg: config.Config, args) -> int:
     day = slot.day
     out_dir = OUTPUT / day.isoformat() / slot.name
     out_dir.mkdir(parents=True, exist_ok=True)
-    for old in ("post.jpg", "caption.txt", "meta.json"):   # never leave an older post behind to be published
-        (out_dir / old).unlink(missing_ok=True)
+    for old in [*out_dir.glob("*.jpg"), out_dir / "caption.txt", out_dir / "meta.json"]:
+        old.unlink(missing_ok=True)   # never leave an older post behind to be published
     hist = history.load()
     if any(slots.key_of(cfg, p) == slot.key for p in history.published(hist)) and not args.force:
         log.info("Already published for %s; nothing to do (use --force to preview anyway).", slot.key)
@@ -70,99 +70,133 @@ def preview(cfg: config.Config, args) -> int:
                     cfg.pick["min_outlets"])
         return 2
 
-    from .triage import triage
+    from .triage import limit_war, triage
     # Dry runs may use smaller stories so the later steps get tested; publishing refuses such posts.
     bar = cfg.pick["min_significance"] - (1 if getattr(args, "test", False) else 0)
     eligible, dropped = triage(candidates, cfg.model, bar,
-                               [p["sentence"] for p in recent if p.get("sentence")])
-    for n in dropped:
+                               recent, cfg.pick["war_gap"])
+    today_posts = [p for p in history.published(hist) if (slots.key_of(cfg, p) or "")[:10] == day.isoformat()]
+    eligible, enough = limit_war(eligible, today_posts, cfg.pick["max_war_per_day"])
+    for n in dropped + enough:
         log.info(n)
+    if not eligible and enough:
+        log.warning("NO POST: only war stories were big enough, and today already had one. Skipping this slot.")
+        return 2
     if not eligible:
         log.warning("NO POST: no story reached significance %d/5. Skipping this slot.", bar)
         return 2
     for k, r in enumerate(eligible, 1):
-        log.info("queue %d: %d/5 %s%s: %s", k, r.significance, r.kind,
+        log.info("queue %d: %d/5 %s%s%s: %s", k, r.significance, r.kind, " [war]" if r.war else "",
                  " (last resort)" if r.last_resort else "", r.story.items[0].title)
 
     number = history.next_number(hist)
 
-    def html_for(draft, outlets):
-        return render.post_html(sentence=draft.sentence, highlight=draft.highlight,
-                                category=category_label(draft.category, draft.sensitive),
-                                accent=accent_for(cfg, draft.category, draft.sensitive), number=number, day=day,
-                                sources=outlets, brand=cfg.brand["name"], tagline=cfg.brand["tagline"])
-
-    stories = [r.story for r in eligible[: cfg.pick["max_attempts"]]]
     with render.Renderer() as renderer:
-        return _preview_candidates(cfg, stories, renderer, html_for, out_dir, slot, number,
+        return _preview_candidates(cfg, eligible[: cfg.pick["max_attempts"]], renderer, out_dir, slot, number,
                                    test=getattr(args, "test", False))
 
 
-def _preview_candidates(cfg, candidates, renderer, html_for, out_dir, slot, number, test=False) -> int:
-    from .llm import RefusedError
-    from .verify import verify, without_bad_context
-    from .write import outlets_for, write
+def _verified(cfg, draft, outlets: list[str], test_arm: dict | None) -> dict:
+    """Everything the finished post says and shows. Images, caption and the final check are all built from this."""
+    carousel = draft.carousel
+    cover = experiment.setting(test_arm, "cover") or ("colour" if carousel else "paper")
+    return {"style": "carousel" if carousel else "single", "cover": cover,
+            "label": category_label(draft.category, draft.sensitive),
+            "accent": accent_for(cfg, draft.category, draft.sensitive), "outlets": outlets,
+            "hook": draft.hook, "highlight": draft.highlight, "sub": "" if carousel else draft.sub,
+            "what_head": draft.what_head, "what_text": draft.what_text, "sides": draft.sides,
+            "why_head": draft.why_head, "why_text": draft.why_text,
+            "sentence": draft.sentence, "context": draft.caption_context, "question": draft.question}
 
-    reasons = []
-    for story in candidates:
+
+def _checked_draft(cfg, story, renderer, test_arm):
+    """Write, typeset and fact-check one story. Returns (draft, items, report), or raises ValueError.
+
+    Draft, one rewrite, then at most one trimmed version: whatever is still unsupported is taken out (a slide
+    without enough confirmed facts turns the carousel into a single image) and everything left is checked again.
+    """
+    from .verify import verify
+    from .write import as_text, outlets_for, own_count, write
+
+    draft, items = write(story, cfg.model)
+    own = own_count(story, items)
+    for attempt in (1, 2, 3):
+        report, problems = None, list(draft.problems)
+        log.info("attempt %d: %s", attempt, "carousel" if draft.carousel else "single image")
+        if not problems:
+            # Typeset before fact-checking: text that cannot fit is a rewrite, not a skip.
+            for spec in slides.specs(_verified(cfg, draft, outlets_for(draft.source_ids, items), test_arm)):
+                try:
+                    renderer.slide(spec)
+                except render.OverflowError_ as ex:
+                    problems.append((spec["parts"][0], f"{ex}; use fewer or shorter words"))
+        if not problems:
+            report = verify(draft, items, cfg.model, own)
+            problems = report.flags
+        if not problems:
+            return draft, items, report
+        log.info("attempt %d flagged:\n  - %s", attempt, "\n  - ".join(as_text(problems)))
+        if attempt == 1:
+            draft, items = write(story, cfg.model, feedback=as_text(problems), previous=draft)
+        elif attempt == 2:
+            trimmed = draft.without({part for part, _ in problems})
+            if trimmed is None:
+                break
+            log.info("removed the unsupported parts (now a %s); checking everything again",
+                     "carousel" if trimmed.carousel else "single image")
+            draft = trimmed
+    raise ValueError("still flagged after one rewrite")
+
+
+def _preview_candidates(cfg, candidates, renderer, out_dir, slot, number, test=False) -> int:
+    from .llm import RefusedError
+    from .write import outlets_for
+
+    test_arm, reasons = experiment.assign(cfg, slot), []
+    for rated in candidates:
+        story = rated.story
         log.info("candidate (%d outlets: %s): %s", len(story.outlets), ", ".join(story.outlets), story.items[0].title)
         try:
-            draft, items_used = write(story, cfg.model)
-            for attempt in (1, 2, 3):   # draft, one rewrite, then the rewrite minus any bad context line
-                report = None
-                problems = list(draft.problems)
-                if not problems:
-                    # Typeset before fact-checking: a sentence that cannot fit is a rewrite, not a skip.
-                    try:
-                        renderer.measure(html_for(draft, outlets_for(draft.source_ids, items_used)))
-                    except render.OverflowError_ as ex:
-                        problems.append(f"sentence is too long to typeset ({ex}); use fewer or shorter words")
-                if not problems:
-                    report = verify(draft, items_used, cfg.model)
-                    problems = report.flags
-                if not problems:
-                    break
-                log.info("attempt %d flagged:\n  - %s", attempt, "\n  - ".join(problems))
-                if attempt == 1:
-                    draft, items_used = write(story, cfg.model, feedback=problems, previous=draft)
-                    continue
-                trimmed = without_bad_context(draft, report, items_used) if attempt == 2 else None
-                if trimmed is None:
-                    raise ValueError("still flagged after one rewrite")
-                log.info("removed the unsupported context; fact-checking everything again")
-                draft = trimmed
-        except (ValueError, RefusedError) as ex:
+            draft, items_used, report = _checked_draft(cfg, story, renderer, test_arm)
+            counted = test_arm
+            if test_arm and test_arm["name"] == "question":
+                if not draft.question or rated.war:
+                    counted = None   # no question to compare: this post is not part of the test
+                elif test_arm["arm"] == "without":
+                    draft.question = ""
+            if rated.war:
+                draft.question = ""
+            outlets = outlets_for(draft.source_ids, items_used)
+            verified = _verified(cfg, draft, outlets, test_arm)
+            made = []
+            for n, spec in enumerate(slides.specs(verified), 1):
+                path = out_dir / f"{n}.jpg"
+                shown = renderer.slide(spec, path)
+                made.append({"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                             "alt": spec["alt"], **shown})
+        except (ValueError, RefusedError, render.OverflowError_) as ex:
             reasons.append(f"{story.items[0].title}: {ex}")
             log.info("-> moving to next story (%s)", ex)
             continue
 
-        outlets = outlets_for(draft.source_ids, items_used)
-        accent = accent_for(cfg, draft.category, draft.sensitive)
-        try:
-            fit = renderer.post(html_for(draft, outlets), out_dir / "post.jpg")
-        except render.OverflowError_ as ex:
-            reasons.append(f"{story.items[0].title}: layout: {ex}")
-            log.info("-> layout failed, moving to next story (%s)", ex)
-            continue
-
-        text = caption.build(draft.sentence, draft.caption_context, outlets, draft.hashtags)
+        text = caption.build(draft.sentence, draft.caption_context, outlets, draft.hashtags, draft.question)
         (out_dir / "caption.txt").write_text(text, encoding="utf-8")
+        parts = [p for p in draft.parts() if not (p == "sub" and draft.carousel)]
         meta = {
-            "date": slot.day.isoformat(), "slot": slot.key, "test": test, "number": number, "sentence": draft.sentence, "highlight": draft.highlight,
-            "category": category_label(draft.category, draft.sensitive), "topic": draft.category,
-            "sensitive": draft.sensitive, "accent": accent,
-            "alt_text": draft.alt_text, "caption_context": draft.caption_context, "hashtags": draft.hashtags,
-            "outlets": outlets, "links": story.links, "vector": dict(list(sorted(
-                story.vector.items(), key=lambda kv: -kv[1]))[:40]),
-            "sources": [i.to_dict() for i in items_used], "verification": report.claims if report else [],
-            "verified": {"sentence": draft.sentence, "context": draft.caption_context},
-            "rendered": fit.rendered, "image_sha256": hashlib.sha256((out_dir / "post.jpg").read_bytes()).hexdigest(),
-            "font_size": fit.size, "lines": fit.lines, "model": cfg.model,
+            "date": slot.day.isoformat(), "slot": slot.key, "test": test, "number": number,
+            "sentence": draft.sentence, "hook": draft.hook, "style": verified["style"],
+            "category": verified["label"], "topic": draft.category, "sensitive": draft.sensitive,
+            "kind_of_story": rated.kind, "war": rated.war, "experiment": counted,
+            "hashtags": draft.hashtags, "outlets": outlets, "links": story.links,
+            "vector": dict(list(sorted(story.vector.items(), key=lambda kv: -kv[1]))[:40]),
+            "verified": verified, "parts": parts, "slides": made,
+            "verification": [c for c in report.claims if c["part"] in parts],
+            "sources": [i.to_dict() for i in items_used], "model": cfg.model,
             "generated_at": datetime.now(timezone.utc).isoformat(),
         }
         (out_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
         check.require_ok(out_dir)
-        log.info("Preview ready and final check passed: %s", out_dir)
+        log.info("Preview ready and final check passed: %s (%s, %d image(s))", out_dir, verified["style"], len(made))
         print(text)
         return 0
 
@@ -205,7 +239,7 @@ def brand_assets(cfg: config.Config, args) -> int:
 
 def render_launch(cfg: config.Config, out: Path, day: date) -> Path:
     """The launch post (No. 000). Published before any daily story; dated the day it goes out."""
-    outlets = [f.short for f in cfg.feeds]
+    outlets = list(dict.fromkeys(f.short for f in cfg.feeds))
     html = render.post_html(sentence=caption.LAUNCH_SENTENCE, highlight="one sentence", category="Introducing",
                             accent=cfg.accents["World"], number="000", day=day, sources=outlets,
                             brand=cfg.brand["name"], tagline=cfg.brand["tagline"])
@@ -226,8 +260,8 @@ def _load_launch(cfg: config.Config, day: date) -> "publish.Post":
     out.mkdir(parents=True, exist_ok=True)
     image = render_launch(cfg, out, day)  # dated the day it actually goes out
     meta = json.loads((out / "launch-meta.json").read_text(encoding="utf-8"))
-    return publish.Post("launch", day.isoformat(), image, caption.build_launch([f.short for f in cfg.feeds]),
-                        meta["alt_text"], meta)
+    return publish.Post("launch", day.isoformat(), [image], caption.build_launch(list(dict.fromkeys(f.short for f in cfg.feeds))),
+                        [meta["alt_text"]], meta)
 
 
 def _load_post(slot: slots.Slot) -> "publish.Post":
@@ -240,8 +274,8 @@ def _load_post(slot: slots.Slot) -> "publish.Post":
     if meta.get("slot") != slot.key:
         raise publish.PublishError(f"{d / 'meta.json'} is for {meta.get('slot')}, not {slot.key}.")
     check.require_ok(d)
-    return publish.Post(slot.name, slot.day.isoformat(), d / "post.jpg",
-                        (d / "caption.txt").read_text(encoding="utf-8"), meta["alt_text"], meta)
+    return publish.Post(slot.name, slot.day.isoformat(), [d / s["file"] for s in meta["slides"]],
+                        (d / "caption.txt").read_text(encoding="utf-8"), [s["alt"] for s in meta["slides"]], meta)
 
 
 def _actions_output(**values) -> None:
@@ -306,7 +340,7 @@ def _publish_slot(cfg: config.Config, args) -> str:
     post = _load_post(slot)
     if post.meta.get("test") and not dry:
         raise publish.PublishError("this preview was made for a dry run; refusing to post it")
-    log.info("%s%s: %s", "DRY RUN: " if dry else "", slot.key, post.image)
+    log.info("%s%s: %s", "DRY RUN: " if dry else "", slot.key, f"{len(post.images)} image(s)")
     live = publish.already_on_instagram(recent, hist, post.caption)
     if live and not dry:
         log.warning("This post is already on Instagram; recording it in history instead of posting again.")
@@ -344,7 +378,7 @@ def _publish_slot(cfg: config.Config, args) -> str:
 
 
 def _record(hist: dict, meta: dict, media_id: str, permalink: str | None, when: str | None = None) -> None:
-    history.record_published(hist, meta, media_id, permalink, when)
+    history.record_published(hist, meta, media_id, permalink, when or now().isoformat())
     history.save(hist)
 
 
@@ -423,6 +457,16 @@ def check_instagram_cmd(cfg: config.Config, args) -> int:
     return 0
 
 
+def results_cmd(cfg: config.Config, args) -> int:
+    """Read-only on Instagram: record how the posts are doing and print the report."""
+    from . import publish, results, state
+    data = results.update(cfg, publish.Instagram.from_env(cfg.instagram), now(), state.results(cfg.hosting))
+    if not args.dry_run:
+        state.save_results(cfg.hosting, data)
+    print("\n".join(data["report"]["lines"]))
+    return 0
+
+
 def cloud_cmd(cfg: config.Config, args) -> int:
     """Used by the GitHub workflows only."""
     from . import cloud, state
@@ -452,7 +496,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dry-run", action="store_true", help="do everything except the final Instagram call")
     p.add_argument("-v", "--verbose", action="store_true")
     sub = p.add_subparsers(dest="cmd")
-    pv = sub.add_parser("preview", help="write output/<date>/<slot>/{post.jpg,caption.txt,meta.json}; never posts")
+    pv = sub.add_parser("preview", help="write output/<date>/<slot>/{1.jpg...,caption.txt,meta.json}; never posts")
     pv.add_argument("--slot", help="morning, evening, or e.g. 2026-12-27-evening (default: by the clock)")
     pv.add_argument("--test", action="store_true", help="for dry runs: also accept slightly smaller stories; can never be posted")
     pv.add_argument("--force", action="store_true", help="preview even if this slot is already published")
@@ -470,7 +514,8 @@ def main(argv: list[str] | None = None) -> int:
     rn.add_argument("--auto", action="store_true")
     sub.add_parser("refresh-token", help="check the Instagram token still works")
     sub.add_parser("check-instagram", help="read-only check of the Instagram token and account")
-    for name in ("preview", "render", "brand-assets", "publish", "run", "refresh-token", "check-instagram"):
+    sub.add_parser("results", help="record how the posts are doing (reads Instagram, never posts)")
+    for name in ("results", "preview", "render", "brand-assets", "publish", "run", "refresh-token", "check-instagram"):
         sub.choices[name].add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS)
     args = p.parse_args(argv)
 
@@ -501,6 +546,8 @@ def main(argv: list[str] | None = None) -> int:
             return publish_cmd(cfg, args)
         if cmd == "cloud":
             return cloud_cmd(cfg, args)
+        if cmd == "results":
+            return results_cmd(cfg, args)
         if cmd == "run":
             return run_cmd(cfg, args)
         if cmd == "refresh-token":

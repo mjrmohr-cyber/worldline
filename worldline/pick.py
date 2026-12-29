@@ -62,6 +62,8 @@ def item_text(it: Item) -> str:
 class Story:
     items: list[Item]
     vector: dict = field(default_factory=dict, repr=False)
+    related: list[Item] = field(default_factory=list)   # connected coverage, for background only
+    facts: list[dict] | None = None                    # filled in by the writer: what 2+ outlets both say
 
     @property
     def outlets(self) -> list[str]:
@@ -135,6 +137,15 @@ def rank(stories: list[Story], min_outlets: int) -> list[Story]:
     return sorted(ok, key=lambda s: (len(s.outlets), s.latest), reverse=True)
 
 
+def add_related(stories: list[Story], items: list[Item], floor: float, limit: int = 6) -> None:
+    """Give each story the closest other coverage. It never counts towards the story's own 2 outlets."""
+    vecs = _tfidf([tokens(item_text(i)) for i in items])
+    for s in stories:
+        own = {id(i) for i in s.items}
+        near = sorted(((cosine(s.vector, v), n) for n, v in enumerate(vecs) if id(items[n]) not in own), reverse=True)
+        s.related = [items[n] for score, n in near[:limit] if score >= floor]
+
+
 def already_posted(story: Story, history_posts: list[dict], similarity: float) -> bool:
     links = set(story.links)
     for p in history_posts:
@@ -158,4 +169,6 @@ def pick_candidates(items: list[Item], cfg_pick: dict, history_posts: list[dict]
             notes.append(f"skip (already posted): {s.items[0].title}")
             continue
         out.append(s)
-    return out[: cfg_pick["max_candidates"]], notes
+    out = out[: cfg_pick["max_candidates"]]
+    add_related(out, items, cfg_pick["related_similarity"])
+    return out, notes

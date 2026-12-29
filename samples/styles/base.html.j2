@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+@font-face{font-family:"Instrument Serif";src:url("{{fonts}}/InstrumentSerif-Regular.ttf")}
+@font-face{font-family:"Instrument Serif";src:url("{{fonts}}/InstrumentSerif-Italic.ttf");font-style:italic}
+@font-face{font-family:"Inter";src:url("{{fonts}}/Inter-Variable.ttf");font-weight:100 900}
+:root{--ink:#141414;--paper:#F3EFE6;--accent:{{accent}};--bg:var(--paper);--fg:var(--ink);--muted:#6B665C;--mark:color-mix(in srgb,var(--accent) 38%,var(--paper))}
+.dark{--bg:#141414;--fg:#F3EFE6;--muted:#A8A294;--mark:var(--accent)}
+.colour{--bg:var(--accent);--fg:#F3EFE6;--muted:#F3EFE6;--mark:rgba(20,20,20,.42)}
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:{{h}}px;position:relative;overflow:hidden;background:var(--bg);color:var(--fg);-webkit-font-smoothing:antialiased}
+.lab{font:600 24px/1 Inter;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+.mast{position:absolute;left:80px;right:80px;top:{{top}}px;padding-bottom:26px;display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--fg)}
+.mast:after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:1px;background:var(--fg)}
+.brand{font:700 32px/1 Inter;letter-spacing:.3em}
+.cat{color:var(--accent)} .dark .cat,.colour .cat{color:var(--fg)}
+.body{position:absolute;left:80px;right:80px;top:{{top+110}}px;bottom:{{bottom+70}}px;display:flex;flex-direction:column;justify-content:center;gap:44px}
+.hook{font:400 178px/.96 "Instrument Serif";letter-spacing:-.02em;text-wrap:balance}
+.hl{background:linear-gradient(var(--mark),var(--mark)) 0 86%/100% 46% no-repeat;padding:0 .06em;margin:0 -.06em;border-radius:8px;-webkit-box-decoration-break:clone}
+.sub{font:500 44px/1.34 Inter;letter-spacing:-.005em;text-wrap:pretty}
+.kick{font:700 34px/1 Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.big{font:400 136px/1 "Instrument Serif";letter-spacing:-.01em;text-wrap:balance}
+.says{border-top:2px solid var(--fg);padding-top:28px}.says+.says{margin-top:8px}
+.foot{position:absolute;left:80px;right:80px;bottom:{{bottom}}px;padding-top:26px;border-top:1px solid var(--fg);display:flex;justify-content:space-between;align-items:baseline;gap:30px}
+.foot .src{font:500 25px/1.3 Inter;color:var(--muted)} .tag{font:italic 400 32px/1 "Instrument Serif";white-space:nowrap}
+</style></head><body class="{{cls}}">
+<div class="mast"><div class="brand">WORLDLINE</div><div class="lab cat">{{right}}</div></div>
+<div class="body" id="b">{{body|safe}}</div>
+<div class="foot"><div class="src">{{src}}</div><div class="tag">{{tag}}</div></div>
+<script>
+window.fit=async()=>{await document.fonts.ready;const b=document.getElementById('b'),h=b.querySelector('.hook,.big');let s=parseFloat(getComputedStyle(h).fontSize);
+const over=()=>b.scrollHeight>b.clientHeight+1||b.scrollWidth>b.clientWidth+1||[...b.children].reduce((a,c)=>a+c.offsetHeight+44,-44)>b.clientHeight;
+while(over()&&s>60){s-=2;h.style.fontSize=s+'px'}
+const bad=[...document.querySelectorAll('.brand,.lab,.src,.tag,.hook,.big,.sub,.kick')].filter(n=>{const r=document.createRange();r.selectNodeContents(n);return [...r.getClientRects()].some(q=>q.width>1&&(q.left<70||q.right>1012||q.top<60||q.bottom>innerHeight-50))}).map(n=>n.className);
+const f=document.querySelector('.foot');return{size:s,over:over(),bad,foot:f.scrollWidth>f.clientWidth}}
+</script></body></html>

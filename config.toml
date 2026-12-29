@@ -36,6 +36,17 @@ max_attempts_per_slot = 2
 # This many failed runs in a row pauses publishing until it is resumed by hand.
 failures_before_pause = 3
 
+[experiment]
+# The 4-week test of the new style. One thing changes at a time; the two versions alternate between
+# mornings and evenings, so neither gets the better time of day.
+start = "2026-12-29"
+phases = [
+  { name = "cover", arms = ["colour", "paper"], days = 14 },
+  { name = "question", arms = ["with", "without"], days = 14 },
+]
+# No verdict with fewer posts than this in either version.
+min_posts_per_arm = 10
+
 [tokens]
 # `claude setup-token` lasts about a year. You are warned from 30 days before. Update when you renew it.
 claude_expires = "2027-12-21"
@@ -49,7 +60,13 @@ cluster_threshold = 0.22
 dedupe_similarity = 0.45
 dedupe_days = 7
 # How many multi-outlet stories the significance check rates each day.
-max_candidates = 10
+max_candidates = 40
+# Coverage at least this similar is shown to the writer as background. It never counts towards min_outlets.
+related_similarity = 0.12
+# After a war story, other stories that pass the same checks go first until this many posts have passed.
+war_gap = 2
+# Never more war stories than this on one day: if nothing else passes, the slot is skipped.
+max_war_per_day = 1
 # Only stories rated at least this (1-5) are ever posted. 4 = significant international story.
 # Individual crime/court cases are tried last, and also need this rating.
 min_significance = 4
@@ -86,6 +103,90 @@ url = "https://rss.dw.com/rdf/rss-en-all"
 short = "France 24"
 name = "France 24 English"
 url = "https://www.france24.com/en/rss"
+
+# More outlets (tested 2026-12-29), so that two of them share enough facts for a carousel. None of them
+# blocks Claude in robots.txt. Text that two outlets share word for word (agency copy) counts once: see write.py.
+[[feeds]]
+short = "Sky News"
+name = "Sky News – World"
+url = "https://feeds.skynews.com/feeds/rss/world.xml"
+
+[[feeds]]
+short = "PBS"
+name = "PBS NewsHour – World"
+url = "https://www.pbs.org/newshour/feeds/rss/world"
+
+[[feeds]]
+short = "Euronews"
+name = "Euronews"
+url = "https://www.euronews.com/rss?level=theme&name=news"
+
+[[feeds]]
+short = "Independent"
+name = "The Independent – World"
+url = "https://www.independent.co.uk/news/world/rss"
+
+[[feeds]]
+short = "Straits Times"
+name = "The Straits Times – World"
+url = "https://www.straitstimes.com/news/world/rss.xml"
+
+[[feeds]]
+short = "MercoPress"
+name = "MercoPress"
+url = "https://en.mercopress.com/rss/"
+
+# Topic feeds from the same outlets (tested 2026-12-28), so that science, health, climate and business
+# stories can reach two outlets as well. An outlet still counts once, however many of its feeds carry a story.
+[[feeds]]
+short = "BBC"
+name = "BBC News – Business"
+url = "https://feeds.bbci.co.uk/news/business/rss.xml"
+
+[[feeds]]
+short = "BBC"
+name = "BBC News – Technology"
+url = "https://feeds.bbci.co.uk/news/technology/rss.xml"
+
+[[feeds]]
+short = "BBC"
+name = "BBC News – Science & Environment"
+url = "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"
+
+[[feeds]]
+short = "BBC"
+name = "BBC News – Health"
+url = "https://feeds.bbci.co.uk/news/health/rss.xml"
+
+[[feeds]]
+short = "Guardian"
+name = "The Guardian – Environment"
+url = "https://www.theguardian.com/uk/environment/rss"
+
+[[feeds]]
+short = "Guardian"
+name = "The Guardian – Science"
+url = "https://www.theguardian.com/science/rss"
+
+[[feeds]]
+short = "Guardian"
+name = "The Guardian – Technology"
+url = "https://www.theguardian.com/uk/technology/rss"
+
+[[feeds]]
+short = "Guardian"
+name = "The Guardian – Business"
+url = "https://www.theguardian.com/uk/business/rss"
+
+[[feeds]]
+short = "NPR"
+name = "NPR – Health"
+url = "https://feeds.npr.org/1128/rss.xml"
+
+[[feeds]]
+short = "NPR"
+name = "NPR – Technology"
+url = "https://feeds.npr.org/1019/rss.xml"
 
 [accents]
 World = "#C8352B"
