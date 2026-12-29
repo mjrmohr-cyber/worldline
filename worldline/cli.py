@@ -74,7 +74,8 @@ def preview(cfg: config.Config, args) -> int:
     from .triage import triage
     choice = learn.choose(cfg, learned, slot)
     if getattr(args, "format", None):   # dry runs: show one particular format
-        choice = {"settings": {**choice["settings"], "format": args.format}, "role": "best", "experiment": None}
+        choice = {"settings": {**choice["settings"], "format": args.format}, "role": "best", "experiment": None,
+                  "only": args.format}
     log.info("this post: %s (%s%s)", ", ".join(f"{k}={v}" for k, v in choice["settings"].items()), choice["role"],
              f", testing {choice['experiment']['name']}" if choice["experiment"] else "")
     # Dry runs may use smaller stories so the later steps get tested; publishing refuses such posts.
@@ -91,8 +92,9 @@ def preview(cfg: config.Config, args) -> int:
 
     number = history.next_number(hist)
 
+    tries = cfg.pick["max_attempts"] + (3 if choice.get("only") else 0)
     with render.Renderer() as renderer:
-        return _preview_candidates(cfg, eligible[: cfg.pick["max_attempts"]], renderer, out_dir, slot, number, choice,
+        return _preview_candidates(cfg, eligible[:tries], renderer, out_dir, slot, number, choice,
                                    test=getattr(args, "test", False))
 
 
@@ -186,6 +188,8 @@ def _preview_candidates(cfg, candidates, renderer, out_dir, slot, number, choice
         log.info("candidate (%d outlets: %s): %s", len(story.outlets), ", ".join(story.outlets), story.items[0].title)
         try:
             draft, items_used, report, had_slides = _checked_draft(cfg, story, renderer, settings, rated.strict)
+            if choice.get("only") == "carousel" and not draft.carousel:   # a real post would use the single image
+                raise ValueError("this dry run is for a carousel, and the story has too few shared facts for one")
             if rated.war:
                 draft.question = ""
             counted = _counts(choice["experiment"], draft, had_slides, rated.strict)

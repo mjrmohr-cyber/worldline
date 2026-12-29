@@ -221,3 +221,14 @@ def test_the_writer_sees_only_facts_that_two_outlets_share(monkeypatch):
     story.facts = story.facts[:2]
     with pytest.raises(ValueError, match="too few facts"):
         write.write(story, "m")
+
+
+def test_a_carousel_dry_run_moves_on_when_a_story_is_too_thin(monkeypatch, tmp_path):
+    from worldline import config
+    cfg = config.load()
+    thin = draft(what_head="", what_text="", why_head="", why_text="", sides=[])
+    monkeypatch.setattr(cli, "_checked_draft", lambda *a: (thin, items(), None, False))
+    rated = triage.Rated(Story(items()), 4, "tech", 4)
+    choice = {"settings": dict(cfg.raw["learning"]["defaults"]), "role": "best", "experiment": None, "only": "carousel"}
+    assert cli._preview_candidates(cfg, [rated], None, tmp_path, slots.make(cfg, date(2026, 12, 31), "evening"), 6, choice) == 2
+    assert not list(tmp_path.iterdir())
