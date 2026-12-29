@@ -1,0 +1,43 @@
+name: WORLDLINE comment ideas
+
+# Once a day, writes three fact-checked comment ideas to comments.json on the state branch. A Claude scheduled
+# task sends them to the owner, who posts them by hand. This has no Instagram token and can post nothing.
+# GitHub's timer is erratic, so the main workflow starts this one too. Only the first run after 06:00 does any work.
+on:
+  schedule:
+    - cron: "53 5-12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worldline-comments
+  cancel-in-progress: false
+
+jobs:
+  comments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write          # comments.json on state
+    env:
+      TZ: Europe/London
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install -g @anthropic-ai/claude-code
+      - name: Write today's comment ideas
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: python -m worldline comments

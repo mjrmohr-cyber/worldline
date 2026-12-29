@@ -69,6 +69,8 @@ Nobody reviews the posts, so if any check fails, nothing is posted. The rules ar
 
 ## Messages
 
+**Comment ideas:** every morning Claude sends three comments to post by hand on news accounts, each under 30 words. `comments.yml` writes them from the day's biggest stories, using only facts two outlets share, and fact-checks them again. Deaths, attacks, crime and disasters are left out. Nothing is posted for you, and this workflow has no Instagram token.
+
 Claude messages you only when a run fails, publishing is paused, or a token stops working. It also warns you from 30 days before the Claude token runs out, and sends a summary every Sunday evening.
 
 ## Settings on GitHub

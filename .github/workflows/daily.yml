@@ -222,3 +222,5 @@ jobs:
           gh workflow enable daily.yml -R "$GITHUB_REPOSITORY"
           gh workflow enable results.yml -R "$GITHUB_REPOSITORY"
           gh workflow enable review.yml -R "$GITHUB_REPOSITORY"
+          gh workflow enable comments.yml -R "$GITHUB_REPOSITORY"
+          gh workflow run comments.yml -R "$GITHUB_REPOSITORY" --ref main   # does nothing if today's ideas exist

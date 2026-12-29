@@ -39,6 +39,20 @@ max_attempts_per_slot = 2
 # This many failed runs in a row pauses publishing until it is resumed by hand.
 failures_before_pause = 3
 
+[accounts]
+# Instagram accounts to suggest for comment ideas, smallest following first. Checked on 2026-12-29.
+"France 24" = "france24_en"
+"Straits Times" = "straits_times"
+PBS = "newshour"
+Euronews = "euronews.tv"
+DW = "dwnews"
+Independent = "the.independent"
+"Sky News" = "skynews"
+Guardian = "guardian"
+NPR = "npr"
+"Al Jazeera" = "aljazeeraenglish"
+BBC = "bbcnews"
+
 [learning]
 # WORLDLINE reviews its own results every week and changes these settings by itself (see worldline/learn.py).
 # It can only pick values from the lists below. To forbid something, delete it from its list.

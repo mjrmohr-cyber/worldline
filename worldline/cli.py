@@ -542,6 +542,27 @@ def review_cmd(cfg: config.Config, args) -> int:
     return 0
 
 
+def comments_cmd(cfg: config.Config, args) -> int:
+    """Once a day: three checked comment ideas for the owner to post by hand. Never touches Instagram."""
+    from . import comments, state
+    from .llm import check_auth
+    from .triage import triage
+    day = today(cfg).isoformat()
+    if not args.force and (state.comments(cfg.hosting).get("date") == day or now().astimezone(ZoneInfo(cfg.brand["timezone"])).hour < 6):
+        log.info("Nothing to do: today's comment ideas exist, or it is before 06:00.")
+        return 0
+    check_auth()
+    # History is left out on purpose: a story WORLDLINE has posted is a fine one to comment on.
+    candidates, _ = pick.pick_candidates(sources.gather(cfg), {**cfg.pick, "max_single_outlet": 0}, [])
+    rated, _ = triage(candidates, cfg.model, cfg.pick["min_significance"], cfg.pick["min_interest"])
+    ideas = comments.make(rated, cfg.model, cfg.raw["accounts"])
+    for n, i in enumerate(ideas, 1):
+        print(f"{n}. {i['story']}\n   on: {', '.join('@' + a for a in i['accounts'])}\n   {i['job']}: {i['comment']}")
+    if not args.dry_run:
+        state.save_comments(cfg.hosting, {"date": day, "at": now().isoformat(timespec="seconds"), "ideas": ideas})
+    return 0
+
+
 def cloud_cmd(cfg: config.Config, args) -> int:
     """Used by the GitHub workflows only."""
     from . import cloud, state
@@ -593,7 +614,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("results", help="record how the posts are doing (reads Instagram, never posts)")
     rv = sub.add_parser("review", help="the weekly review: learn from the results and adjust the approved settings")
     rv.add_argument("--force", action="store_true", help="review again even if it was done this week")
-    for name in ("review", "results", "preview", "render", "brand-assets", "publish", "run", "refresh-token", "check-instagram"):
+    cm = sub.add_parser("comments", help="three checked comment ideas a day, for the owner to post by hand")
+    cm.add_argument("--force", action="store_true", help="write new ones even if today's exist")
+    for name in ("comments", "review", "results", "preview", "render", "brand-assets", "publish", "run", "refresh-token", "check-instagram"):
         sub.choices[name].add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS)
     args = p.parse_args(argv)
 
@@ -626,6 +649,8 @@ def main(argv: list[str] | None = None) -> int:
             return cloud_cmd(cfg, args)
         if cmd == "results":
             return results_cmd(cfg, args)
+        if cmd == "comments":
+            return comments_cmd(cfg, args)
         if cmd == "review":
             return review_cmd(cfg, args)
         if cmd == "run":
