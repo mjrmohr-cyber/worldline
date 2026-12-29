@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-29T17:53:52+00:00",
+  "updated": "2026-12-29T22:45:52+00:00",
   "insights": true,
   "posts": {
     "18100003511268406": {
@@ -23,7 +23,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 149.8
+        "age_h": 154.6
       },
       "compare": {
         "likes": 3,
@@ -35,6 +35,21 @@
         "follows": 0,
         "profile_visits": 0,
         "age_h": 149.8
+      },
+      "role": null,
+      "features": null,
+      "at": {
+        "168": {
+          "likes": 3,
+          "comments": 0,
+          "reach": 5,
+          "views": 6,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 0,
+          "age_h": 154.6
+        }
       }
     },
     "18509944117102031": {
@@ -58,7 +73,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 125.6
+        "age_h": 130.5
       },
       "compare": {
         "likes": 2,
@@ -70,7 +85,10 @@
         "follows": 0,
         "profile_visits": 0,
         "age_h": 125.6
-      }
+      },
+      "role": null,
+      "features": null,
+      "at": {}
     },
     "17964669618261196": {
       "slot": null,
@@ -93,7 +111,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 96.0
+        "age_h": 100.8
       },
       "compare": {
         "likes": 1,
@@ -105,7 +123,10 @@
         "follows": 0,
         "profile_visits": 0,
         "age_h": 96.0
-      }
+      },
+      "role": null,
+      "features": null,
+      "at": {}
     },
     "17919182403287396": {
       "slot": null,
@@ -128,7 +149,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 77.9
+        "age_h": 82.8
       },
       "compare": {
         "likes": 2,
@@ -140,6 +161,21 @@
         "follows": 0,
         "profile_visits": 0,
         "age_h": 77.9
+      },
+      "role": null,
+      "features": null,
+      "at": {
+        "72": {
+          "likes": 2,
+          "comments": 0,
+          "reach": 2,
+          "views": 3,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 0,
+          "age_h": 82.8
+        }
       }
     },
     "18002102021833901": {
@@ -163,7 +199,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 1,
-        "age_h": 53.5
+        "age_h": 58.4
       },
       "compare": {
         "likes": 2,
@@ -175,7 +211,10 @@
         "follows": 0,
         "profile_visits": 1,
         "age_h": 53.5
-      }
+      },
+      "role": null,
+      "features": null,
+      "at": {}
     },
     "17874470328660916": {
       "slot": "2026-12-28-morning",
@@ -198,7 +237,22 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 34.4
+        "age_h": 39.3
+      },
+      "role": null,
+      "features": null,
+      "at": {
+        "24": {
+          "likes": 2,
+          "comments": 0,
+          "reach": 2,
+          "views": 3,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 0,
+          "age_h": 39.3
+        }
       }
     },
     "18139250425897155": {
@@ -222,7 +276,22 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 23.9
+        "age_h": 28.8
+      },
+      "role": null,
+      "features": null,
+      "at": {
+        "24": {
+          "likes": 1,
+          "comments": 0,
+          "reach": 2,
+          "views": 5,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 0,
+          "age_h": 28.8
+        }
       }
     },
     "18139457596738667": {
@@ -249,50 +318,55 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 9.0
-      }
+        "age_h": 13.9
+      },
+      "role": null,
+      "features": null,
+      "at": {}
+    },
+    "18110627633648374": {
+      "slot": "2026-12-29-evening",
+      "number": 9,
+      "hook": "Putin voices regret to Finland over Russian missile incursion",
+      "sentence": "Russia’s Vladimir Putin acknowledges that a Russian cruise missile entered Finnish airspace and expresses regret to Finland.",
+      "style": "carousel",
+      "category": "Conflict",
+      "kind_of_story": "geopolitics",
+      "war": true,
+      "experiment": {
+        "name": "cover",
+        "arm": "paper"
+      },
+      "role": null,
+      "features": null,
+      "permalink": "https://www.instagram.com/p/Dhiq6BBjEwJ/",
+      "published_at": "2026-12-29T17:59:58.845743+00:00",
+      "latest": {
+        "likes": 2,
+        "comments": 0,
+        "reach": 2,
+        "views": 9,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 4.8
+      },
+      "at": {}
     }
   },
-  "followers": [
+  "totals": [
     {
       "date": "2026-12-29",
-      "count": 3
+      "followers": 3,
+      "views": 50
     }
   ],
   "report": {
     "lines": [
-      "Followers: 3 (+0 since 2026-12-29).",
-      "Topics: 5 of the last 8 posts were about war.",
-      "Test of cover colour (running): Too early to say: 0 and 0 posts can be compared, and at least 10 of each are needed.",
-      "This test runs until 2027-01-11. After that: a question in the caption."
-    ],
-    "tests": [
-      {
-        "name": "cover",
-        "arms": {
-          "colour": {
-            "posts": 0,
-            "median_reach": null,
-            "shares": 0,
-            "saved": 0,
-            "follows": 0,
-            "comments": 0,
-            "likes": 0
-          },
-          "paper": {
-            "posts": 0,
-            "median_reach": null,
-            "shares": 0,
-            "saved": 0,
-            "follows": 0,
-            "comments": 0,
-            "likes": 0
-          }
-        },
-        "verdict": "too early",
-        "text": "Too early to say: 0 and 0 posts can be compared, and at least 10 of each are needed.",
-        "running": true
-      }
+      "Followers: 3.",
+      "Views: no comparison yet, as a full week of view counts is needed.",
+      "Widest reach this week: No. 001, US President Donald Trump says there is no immediate plan for new military action against Iran after his first meeting with Israeli Prime Minister Gadi Eisenkot in Florida. (5 people, https://www.instagram.com/p/DhSl3Q_jQaA/). One post proves nothing."
     ]
   }
 }
