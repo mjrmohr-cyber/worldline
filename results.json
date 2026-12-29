@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-29T17:23:36+00:00",
-  "insights": false,
+  "updated": "2026-12-29T17:53:52+00:00",
+  "insights": true,
   "posts": {
     "18100003511268406": {
       "slot": null,
@@ -17,12 +17,24 @@
       "latest": {
         "likes": 3,
         "comments": 0,
-        "age_h": 149.3
+        "reach": 5,
+        "views": 6,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 149.8
       },
       "compare": {
         "likes": 3,
         "comments": 0,
-        "age_h": 132.2
+        "reach": 5,
+        "views": 6,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 149.8
       }
     },
     "18509944117102031": {
@@ -40,12 +52,24 @@
       "latest": {
         "likes": 2,
         "comments": 0,
-        "age_h": 125.1
+        "reach": 4,
+        "views": 14,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 125.6
       },
       "compare": {
         "likes": 2,
         "comments": 0,
-        "age_h": 108.0
+        "reach": 4,
+        "views": 14,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 125.6
       }
     },
     "17964669618261196": {
@@ -63,12 +87,24 @@
       "latest": {
         "likes": 1,
         "comments": 0,
-        "age_h": 95.5
+        "reach": 2,
+        "views": 4,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 96.0
       },
       "compare": {
         "likes": 1,
         "comments": 0,
-        "age_h": 78.3
+        "reach": 2,
+        "views": 4,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 96.0
       }
     },
     "17919182403287396": {
@@ -86,12 +122,24 @@
       "latest": {
         "likes": 2,
         "comments": 0,
-        "age_h": 77.4
+        "reach": 2,
+        "views": 3,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 77.9
       },
       "compare": {
         "likes": 2,
         "comments": 0,
-        "age_h": 60.3
+        "reach": 2,
+        "views": 3,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 77.9
       }
     },
     "18002102021833901": {
@@ -109,12 +157,24 @@
       "latest": {
         "likes": 2,
         "comments": 0,
-        "age_h": 53.0
+        "reach": 2,
+        "views": 4,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 1,
+        "age_h": 53.5
       },
       "compare": {
         "likes": 2,
         "comments": 0,
-        "age_h": 53.0
+        "reach": 2,
+        "views": 4,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 1,
+        "age_h": 53.5
       }
     },
     "17874470328660916": {
@@ -132,7 +192,13 @@
       "latest": {
         "likes": 2,
         "comments": 0,
-        "age_h": 33.9
+        "reach": 2,
+        "views": 3,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 34.4
       }
     },
     "18139250425897155": {
@@ -150,7 +216,13 @@
       "latest": {
         "likes": 1,
         "comments": 0,
-        "age_h": 23.4
+        "reach": 2,
+        "views": 5,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 23.9
       }
     },
     "18139457596738667": {
@@ -171,7 +243,13 @@
       "latest": {
         "likes": 2,
         "comments": 0,
-        "age_h": 8.5
+        "reach": 2,
+        "views": 2,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 9.0
       }
     }
   },
@@ -184,7 +262,6 @@
   "report": {
     "lines": [
       "Followers: 3 (+0 since 2026-12-29).",
-      "Reach, views, saves, shares and follows are missing: the Instagram token does not have the instagram_manage_insights permission yet. Without it the test cannot give a result.",
       "Topics: 5 of the last 8 posts were about war.",
       "Test of cover colour (running): Too early to say: 0 and 0 posts can be compared, and at least 10 of each are needed.",
       "This test runs until 2027-01-11. After that: a question in the caption."
