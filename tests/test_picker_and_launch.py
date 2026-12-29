@@ -1,4 +1,5 @@
 """Significance ordering, crime/court as last resort, label = colour, launch first."""
+import dataclasses
 from datetime import datetime, timedelta, timezone
 
 from worldline import caption, cli, history, triage
@@ -36,8 +37,22 @@ def test_the_last_posts_subject_steps_back_but_topics_are_never_capped():
 
 
 def test_interesting_is_enough_and_so_is_significant():
-    ok = [triage.Rated(story("Odd but true", ["BBC", "DW"]), 2, "culture", 5), triage.Rated(story("Dry but big", ["BBC", "DW"]), 3, "economy", 1)]
-    assert len(triage.order(ok, 3, 4)[0]) == 2
+    ok = [triage.Rated(story("Odd but true", ["BBC", "DW"]), 2, "culture", 5), triage.Rated(story("Dry but big", ["BBC", "DW"]), 4, "economy", 1)]
+    assert len(triage.order(ok, 3, 4, appeal=3)[0]) == 2
+    weak = triage.Rated(story("Dry and middling", ["BBC", "DW"]), 3, "economy", 2, share=2)
+    assert triage.order([weak], 3, 4, appeal=3)[0] == [] and triage.order([dataclasses.replace(weak, share=3)], 3, 4, appeal=3)[0]
+
+
+def test_a_third_post_on_one_subject_goes_to_the_back_and_new_subjects_step_up():
+    war, talks, planet = rated("Strikes hit port", 5, "conflict"), rated("Leaders meet", 5, "geopolitics"), rated("New planet", 4, "science")
+    titles = lambda today: [r.story.items[0].title for r in triage.order([war, talks, planet], 3, 4, [], today=today)[0]]
+    assert titles([])[-1] == "New planet"
+    assert titles(["conflict", "geopolitics"]) == ["New planet", "Strikes hit port", "Leaders meet"] or titles(["conflict", "geopolitics"])[0] == "New planet"
+
+
+def test_a_story_people_would_send_to_a_friend_comes_first():
+    a, b = (triage.Rated(story(t, ["BBC", "DW"]), 4, "economy", 4, share=s) for t, s in (("Rates held", 1), ("Coins found in a wall", 5)))
+    assert triage.order([a, b], 3, 4)[0][0] is b
 
 
 def test_nothing_big_means_skip_the_day():

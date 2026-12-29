@@ -7,6 +7,7 @@ import pytest
 from worldline import cli, cloud, config, history, hosting, state
 
 CFG = config.load()
+CFG.schedule["max_per_day"] = 2
 KEY = "2026-12-28-morning"
 
 
@@ -75,6 +76,21 @@ def test_a_success_resets_the_count(store, clock):
         clock[0] += timedelta(hours=1)
         rec(outcome)
     assert read(store, "control.json")["paused"] is False
+
+
+def test_a_short_allowance_protects_the_reels_and_says_so_once(store, clock):
+    from worldline import slots
+    day = clock[0].date()
+    cfg4 = config.load()
+    reel = slots.reel_slots(cfg4, day)[0]
+    image = next(n for n in slots.NAMES if n not in slots.reel_slots(cfg4, day))
+    run = lambda n: cloud.record(cfg4, f"{day}-{n}", code=6, outcome="", why="", saved=True, run_url="u")
+    assert run(image) == "skipped"
+    first = read(store, "alert.json")
+    assert first["kind"] == "allowance" and "Reels" in first["message"]
+    clock[0] += timedelta(hours=2)
+    assert run(reel) == "waiting" and read(store, "alert.json") == first
+    assert read(store, "slots.json")["failures"] == [] and read(store, "control.json")["paused"] is False
 
 
 def test_token_trouble_is_named(store, clock):

@@ -80,14 +80,16 @@ def preview(cfg: config.Config, args) -> int:
              f", testing {choice['experiment']['name']}" if choice["experiment"] else "")
     # Dry runs may use smaller stories so the later steps get tested; publishing refuses such posts.
     bar = cfg.pick["min_significance"] - (1 if getattr(args, "test", False) else 0)
-    eligible, dropped = triage(candidates, cfg.model, bar, cfg.pick["min_interest"], recent, choice["settings"]["topics"])
+    eligible, dropped = triage(candidates, cfg.model, bar, cfg.pick["min_interest"], recent, choice["settings"]["topics"],
+                               today=[p.get("kind_of_story") or "" for p in recent if (slots.key_of(cfg, p) or "")[:10] == day.isoformat()],
+                               appeal=cfg.pick["min_appeal"], most=cfg.pick["max_same_subject"])
     for n in dropped:
         log.info(n)
     if not eligible:
         log.warning("NO POST: no story was significant or interesting enough. Skipping this slot.")
         return 2
     for k, r in enumerate(eligible[:12], 1):
-        log.info("queue %d: %d+%d %s%s: %s (%d outlets)", k, r.significance, r.interest, r.kind,
+        log.info("queue %d: %d+%d+%d %s%s: %s (%d outlets)", k, r.significance, r.interest, r.share, r.kind,
                  " (last resort)" if r.last_resort else "", r.story.items[0].title, len(r.story.outlets))
 
     number = history.next_number(hist)
@@ -120,7 +122,7 @@ def _counts(test: dict | None, draft, had_slides: bool, strict: bool) -> dict | 
     """The test this post belongs to, or None when it would not be a fair comparison."""
     if not test:
         return None
-    if test["name"] == "format" and not had_slides:   # compare formats only on stories rich enough for either
+    if test["name"] == "format" and not had_slides:   # compare carousels with single images only on stories rich enough for both
         return None
     if test["name"] == "hook" and (strict or draft.sensitive):   # serious stories always get the plain hook
         return None
@@ -192,7 +194,7 @@ def _preview_candidates(cfg, candidates, renderer, out_dir, slot, number, choice
                 raise ValueError("this dry run is for a carousel, and the story has too few shared facts for one")
             if rated.war:
                 draft.question = ""
-            counted = _counts(choice["experiment"], draft, had_slides, rated.strict)
+            counted = _counts(choice["experiment"], draft, had_slides or choice.get("any_story", False), rated.strict)
             if settings["question"] == "without":
                 draft.question = ""
             outlets = outlets_for(draft.source_ids, items_used)
@@ -235,7 +237,9 @@ def _preview_candidates(cfg, candidates, renderer, out_dir, slot, number, choice
                          "hook_style": "plain" if rated.strict else settings["hook"], "hook_words": len(draft.hook.split()),
                          "hook_question": "?" in draft.hook, "caption_chars": len(text), "caption": settings["caption"],
                          "question": bool(draft.question), "hashtags": len(tags), "sources": len(outlets),
-                         "topics": settings["topics"], "significance": rated.significance, "interest": rated.interest},
+                         "topics": settings["topics"], "significance": rated.significance, "interest": rated.interest,
+                         "share": rated.share, "seconds": film["seconds"] if film else None},
+            "hooks_considered": draft.hooks,
             "hashtags": tags, "outlets": outlets, "links": story.links,
             "vector": dict(list(sorted(story.vector.items(), key=lambda kv: -kv[1]))[:40]),
             "verified": verified, "parts": parts, "slides": made,
@@ -547,21 +551,28 @@ def review_cmd(cfg: config.Config, args) -> int:
 
 
 def comments_cmd(cfg: config.Config, args) -> int:
-    """Once a day: three checked comment ideas for the owner to post by hand. Never touches Instagram."""
-    from . import comments, state
+    """Once a day: three checked comment ideas, each for one exact post, for the owner to post by hand.
+
+    Two steps, so that Claude never runs with the Instagram token in reach: `--collect` reads the news accounts'
+    newest posts into a file (read-only), and the second step writes the comments from it."""
+    from . import comments, publish, state
     from .llm import check_auth
-    from .triage import triage
-    day = today(cfg).isoformat()
-    if not args.force and (state.comments(cfg.hosting).get("date") == day or now().astimezone(ZoneInfo(cfg.brand["timezone"])).hour < 6):
-        log.info("Nothing to do: today's comment ideas exist, or it is before 06:00.")
+    day, path = today(cfg).isoformat(), OUTPUT / "comment-posts.json"
+    if not args.force and (state.comments(cfg.hosting).get("date") == day or now().astimezone(ZoneInfo(cfg.brand["timezone"])).hour < 7):
+        log.info("Nothing to do: today's comment ideas exist, or it is before 07:00.")
+        return 0
+    if args.collect:
+        found = comments.collect(publish.Instagram.from_env(cfg.instagram), cfg.raw["accounts"], now())
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(found, ensure_ascii=False), encoding="utf-8")
+        return 0
+    if not path.exists():
+        log.info("No posts were collected; run `comments --collect` first.")
         return 0
     check_auth()
-    # History is left out on purpose: a story WORLDLINE has posted is a fine one to comment on.
-    candidates, _ = pick.pick_candidates(sources.gather(cfg), {**cfg.pick, "max_single_outlet": 0}, [])
-    rated, _ = triage(candidates, cfg.model, cfg.pick["min_significance"], cfg.pick["min_interest"])
-    ideas = comments.make(rated, cfg.model, cfg.raw["accounts"])
+    ideas = comments.make(json.loads(path.read_text(encoding="utf-8")), sources.gather(cfg), cfg.model)
     for n, i in enumerate(ideas, 1):
-        print(f"{n}. {i['story']}\n   on: {', '.join('@' + a for a in i['accounts'])}\n   {i['job']}: {i['comment']}")
+        print(f"{n}. @{i['account']} ({i['kind']}): {i['about']}\n   {i['link']}\n   {i['job']}: {i['comment']}")
     if not args.dry_run:
         state.save_comments(cfg.hosting, {"date": day, "at": now().isoformat(timespec="seconds"), "ideas": ideas})
     return 0
@@ -620,6 +631,7 @@ def main(argv: list[str] | None = None) -> int:
     rv.add_argument("--force", action="store_true", help="review again even if it was done this week")
     cm = sub.add_parser("comments", help="three checked comment ideas a day, for the owner to post by hand")
     cm.add_argument("--force", action="store_true", help="write new ones even if today's exist")
+    cm.add_argument("--collect", action="store_true", help="first step: read the news accounts' newest posts (read-only)")
     for name in ("comments", "review", "results", "preview", "render", "brand-assets", "publish", "run", "refresh-token", "check-instagram"):
         sub.choices[name].add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS)
     args = p.parse_args(argv)

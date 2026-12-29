@@ -22,20 +22,22 @@ folder = "posts"
 [schedule]
 # Times are London wall-clock time (see [brand] timezone), so GMT/BST needs no changes.
 morning = "07:30"
-midday = "12:30"
-evening = "18:00"
-night = "21:30"
+midday = "12:00"
+evening = "16:30"
+night = "20:30"
 # 1 post a day: evening. 2: morning and evening. 3: plus midday. 4: plus night. [learning] decides how many.
 # A slot later than this is skipped, never caught up.
-window_hours = 5
+window_hours = 3
 # Never two posts closer together than this.
 min_gap_hours = 3
-max_per_day = 2
+max_per_day = 4
 # GitHub's timer is erratic: a run that starts up to this early waits for its slot.
 early_wait_hours = 5
 # Start this long before the slot, so the post lands close to it.
 lead_minutes = 4
 max_attempts_per_slot = 2
+# A Reel stopped by the Claude allowance is tried again after this long, while its slot is open.
+allowance_retry_minutes = 60
 # This many failed runs in a row pauses publishing until it is resumed by hand.
 failures_before_pause = 3
 
@@ -57,7 +59,11 @@ BBC = "bbcnews"
 # WORLDLINE reviews its own results every week and changes these settings by itself (see worldline/learn.py).
 # It can only pick values from the lists below. To forbid something, delete it from its list.
 start = "2026-12-30"
-per_day = 2
+per_day = 4
+# Until this day: 4 posts a day, half of them Reels, whatever the results say. The first review after it compares reach
+# and goes back to `fallback` posts a day if it clearly dropped. The Reels test is decided then too, not before.
+hold_until = "2027-01-20"
+fallback = 2
 per_day_range = [1, 4]
 # Share of posts that use what works best: from the first number to the second as evidence grows.
 best_share = [0.5, 0.7]
@@ -112,6 +118,10 @@ related_similarity = 0.12
 # A story is posted if it is at least this significant (1-5), or at least this interesting.
 min_significance = 3
 min_interest = 4
+# Below significance 4, a story also needs this much interest or this good a chance of being sent to a friend.
+min_appeal = 3
+# Normally at most this many posts a day on one subject (war and politics count as one).
+max_same_subject = 2
 # Stop after this many stories fail the fact checks (each failure costs ~4 messages).
 max_attempts = 3
 

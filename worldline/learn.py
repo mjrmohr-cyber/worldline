@@ -33,7 +33,7 @@ NAMES = {"format": "format", "cover": "cover colour", "hook": "hook style", "hoo
 def fresh(cfg) -> dict:
     c = cfg.raw["learning"]
     return {"started": c["start"], "settings": dict(c["defaults"]), "per_day": c["per_day"], "test": None,
-            "done": [], "watch": [], "log": [], "review": None}
+            "done": [], "watch": [], "log": [], "review": None, "held": False}
 
 
 def clean(cfg, state: dict | None) -> dict:
@@ -63,11 +63,22 @@ def load(cfg) -> dict:
     except hosting.HostingError as ex:
         log.warning("learning state unreadable, using the defaults: %s", ex)
         s, short = clean(cfg, None), None
-    n = s["test"]["arms"][1] if s["test"] and s["test"]["name"] == "per_day" else s["per_day"]
-    if short and datetime.now().astimezone() - datetime.fromisoformat(short) < timedelta(days=3):
-        n = max(1, n - 1)      # the Claude allowance ran short: post less for a few days
-    cfg.schedule["max_per_day"] = n
+    cfg.schedule["max_per_day"] = s["test"]["arms"][1] if s["test"] and s["test"]["name"] == "per_day" else s["per_day"]
+    cfg.schedule["reels_only"] = is_short(short, datetime.now().astimezone())
     return s
+
+
+def is_short(when: str | None, now: datetime) -> bool:
+    """The Claude allowance ran out in the last 3 days: only the Reels are made for now."""
+    return bool(when) and now - datetime.fromisoformat(when) < timedelta(days=3)
+
+
+def holding(cfg, day: date) -> bool:
+    return day < date.fromisoformat(cfg.raw["learning"]["hold_until"])
+
+
+def _reels_against_images(t: dict | None) -> bool:
+    return bool(t) and t["name"] == "format" and "reel" in t["arms"]
 
 
 # ---------------------------------------------------------------- choosing for one post
@@ -78,6 +89,10 @@ def choose(cfg, s: dict, slot) -> dict:
     settings, t = dict(s["settings"]), s["test"]
     if not t or t["name"] == "per_day" or slot.day < date.fromisoformat(t["started"]):
         return {"settings": settings, "role": "best", "experiment": None}
+    if _reels_against_images(t):     # half and half, taking turns at every time of day
+        arm = next(a for a in t["arms"] if (a == "reel") == (slot.name in slots.reel_slots(cfg, slot.day)))
+        return {"settings": {**settings, "format": arm}, "role": "experiment" if arm == t["arms"][1] else "best",
+                "experiment": {"name": "format", "arm": arm}, "any_story": True}
     day = (slot.day - date.fromisoformat(t["started"])).days
     today = slots.active(cfg)
     offset = today.index(slot.name) / len(today) if slot.name in today else 0
@@ -96,16 +111,16 @@ def reading(row: dict, age: str = AGE) -> dict | None:
     return r if r and r.get("reach") is not None else None
 
 
-def acts(r: dict) -> int:
+def acts(r: dict, follows: bool = True) -> int:
     """Shares and saves count double and follows triple. Likes and comments are recorded but do not decide."""
-    return 2 * (r.get("shares") or 0) + 2 * (r.get("saved") or 0) + 3 * (r.get("follows") or 0)
+    return 2 * (r.get("shares") or 0) + 2 * (r.get("saved") or 0) + 3 * (r.get("follows") or 0) * follows
 
 
 def _clip(x: float) -> float:
     return max(-CLIP, min(CLIP, x))
 
 
-def scored(rows: list[dict]) -> list[dict]:
+def scored(rows: list[dict], follows: bool = True) -> list[dict]:
     """Posts that have a reading, oldest first, each with a score against our own recent average at the same age.
 
     0 is average. Both parts are capped, so one viral post cannot carry a result on its own."""
@@ -118,7 +133,7 @@ def scored(rows: list[dict]) -> list[dict]:
         base = [reading(x) for x in others]
         me = reading(r)
         reach = _clip(math.log((me["reach"] + 5) / (median(b["reach"] for b in base) + 5)))
-        act = _clip(math.log((acts(me) + 1) / (median(acts(b) for b in base) + 1)))
+        act = _clip(math.log((acts(me, follows) + 1) / (median(acts(b, follows) for b in base) + 1)))
         out.append({**r, "score": round(0.6 * reach + 0.4 * act, 3)})
     return out
 
@@ -245,8 +260,13 @@ def _check_test(cfg, s: dict, rows: list[dict], today: date) -> list[str]:
     days = (today - date.fromisoformat(t["started"])).days
     if t["name"] == "per_day":
         return _check_more_posts(cfg, s, rows, today, days)
+    if _reels_against_images(t):
+        rows = scored(rows, follows=False)      # Instagram does not report follows for Reels, so neither side counts them
     mine = [r for r in rows if r["published_at"][:10] >= t["started"]]
     best, tried = ([r["score"] for r in mine if r.get("experiment") == {"name": t["name"], "arm": a}] for a in t["arms"])
+    if holding(cfg, today):
+        return [f"Testing reel against carousel or single image, half the posts each, until {c['hold_until']}. So far "
+                f"{len(tried)} Reels and {len(best)} image posts can be compared. It is decided at the end, not before."]
     v = judge(best, tried, c["min_posts_per_arm"], days, c["max_test_days"])
     now, new = t["arms"]
     label = f"{NAMES[t['name']]}, {new} against {now}"
@@ -293,6 +313,30 @@ def _check_more_posts(cfg, s, rows, today, days) -> list[str]:
     _note(s, today, said, evidence, "medium" if held else "low", "")
     s["test"] = None
     return [f"{said} ({evidence})."]
+
+
+def _end_hold(cfg, s: dict, rows: list[dict], today: date) -> list[str]:
+    """Three weeks at the higher number of posts are over: go back if reach clearly dropped, else keep watching it."""
+    c, start = cfg.raw["learning"], date.fromisoformat(s["started"])
+    if s["held"] or holding(cfg, today) or start >= date.fromisoformat(c["hold_until"]):
+        return []
+    s["held"] = True
+    before, what = _reach_between(rows, start - timedelta(days=21), start), "before the change"
+    if len(before) < 6:
+        before, what = _reach_between(rows, start, start + timedelta(days=7)), "in the first week"
+    after = _reach_between(rows, max(start + timedelta(days=7), today - timedelta(days=14)), today)
+    old, new = s["per_day"], c["fallback"]
+    evidence = (f"a typical post reached {median(before):g} people {what} and {median(after):g} lately"
+                if before and after else "too few posts have reach data")
+    if dropped(before, after):
+        s["per_day"] = new
+        s["done"].append({"name": "per_day", "arm": old, "verdict": "drop", "ended": today.isoformat()})
+        _note(s, today, f"{old} posts a day did not hold up, back to {new}", evidence, "medium", "")
+        return [f"After three weeks, {old} posts a day goes back to {new}: {evidence}."]
+    if after:
+        s["watch"].append({"name": "per_day", "from": new, "to": old, "at": today.isoformat(), "before": after[-20:]})
+    _note(s, today, f"{old} posts a day stays", evidence, "medium" if len(before) >= 6 and len(after) >= 6 else "low", "")
+    return [f"After three weeks, {old} posts a day stays: no clear drop ({evidence})."]
 
 
 def _may_post_more(cfg, s: dict, rows: list[dict], today: date, allowance_ok: bool) -> bool:
@@ -349,6 +393,7 @@ def review(cfg, old: dict, results: dict, today: date, *, critic=None, allowance
         _note(s, today, "No review possible", why, "none", "Keep collecting.")
     else:
         lines += _check_changes(s, rows, today)
+        lines += _end_hold(cfg, s, rows, today)
         lines += _check_test(cfg, s, rows, today)
         prefer = ""
         if critic and len(rows) >= 6:
@@ -378,7 +423,7 @@ def review(cfg, old: dict, results: dict, today: date, *, critic=None, allowance
                     e["next"] = f"Test {_says(s['test']['name'], s['test']['arms'][1])}."
         lines += _four_weeks(s, rows, today)
     if not allowance_ok:
-        lines.append("The Claude allowance ran short recently, so fewer posts were made for a few days.")
+        lines.append("The Claude allowance ran short recently, so only the Reels were made for a few days.")
     changed = [f"{NAMES[k]} from {before[0][k]} to {v}" for k, v in s["settings"].items() if before[0][k] != v]
     if s["per_day"] != before[1]:
         changed.append(f"posts per day from {before[1]} to {s['per_day']}")

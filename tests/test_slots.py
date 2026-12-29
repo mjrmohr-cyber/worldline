@@ -6,6 +6,8 @@ import pytest
 from worldline import config, slots
 
 CFG = config.load()
+# The rules are tested on two slots a day at fixed times; the times really in use are tested at the end.
+CFG.schedule.update(morning="07:30", midday="12:30", evening="18:00", night="21:30", window_hours=5, max_per_day=2)
 
 
 def utc(text):
@@ -129,7 +131,7 @@ def test_one_to_four_posts_never_overlap_or_crowd(n, names):
     assert [s.name for s in day] == names
     for a, b in zip(day, day[1:]):
         assert a.end <= b.start and b.start - a.start >= timedelta(hours=3)
-    assert slots.make(cfg, date(2027, 1, 5), "night").end == utc("2027-01-06T00:00")
+    assert slots.make(cfg, date(2027, 1, 5), "night").end == utc("2027-01-05T23:30")
     posts, t = [], utc("2027-01-05T00:00")      # a try every half hour, posting as soon as allowed
     while t < utc("2027-01-06T00:00"):
         p = slots.plan(cfg, t, posts, {}, False)
@@ -144,3 +146,64 @@ def test_a_finished_slot_does_not_hide_the_next():
     cfg.schedule["max_per_day"] = 3
     p = slots.plan(cfg, utc("2027-01-05T09:00"), [post("2027-01-05-morning", "2027-01-05T07:30")], {}, False)
     assert p.go and p.slot.name == "midday"
+
+
+DAY = date(2026, 12, 30)
+
+
+def real(n=4):
+    cfg = config.load()
+    cfg.schedule["max_per_day"] = n
+    return cfg
+
+
+def test_the_four_times_in_use():
+    cfg = real()
+    day = [slots.make(cfg, date(2027, 1, 5), n) for n in slots.active(cfg)]
+    assert [s.start.strftime("%H:%M") for s in day] == ["07:30", "12:00", "16:30", "20:30"]
+    assert all(s.end - s.start == timedelta(hours=3) for s in day)
+    # A very late post pushes the next one back or out: they are never bunched.
+    late = [post("2027-01-05-midday", "2027-01-05T14:50")]
+    p = slots.plan(cfg, utc("2027-01-05T15:00"), late, {}, False)
+    assert p.slot.name == "evening" and p.wait_s == (2 * 60 + 50) * 60
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 4])
+def test_half_the_posts_are_reels_and_every_time_of_day_gets_as_many(n):
+    from collections import Counter
+    cfg, every = real(n), len(slots.REELS[n])
+    days = [DAY + timedelta(days=d) for d in range(every * 7)]      # every weekday, every row
+    reels = Counter(x for d in days for x in slots.reel_slots(cfg, d))
+    assert set(reels.values()) == {len(days) // 2} and set(reels) == set(slots.active(cfg))
+    if n == 4:
+        assert all(len(slots.reel_slots(cfg, d)) == 2 for d in days)
+        three_weeks = Counter(x for d in days[:21] for x in slots.reel_slots(cfg, d))
+        assert max(three_weeks.values()) - min(three_weeks.values()) <= 1
+
+
+def test_a_short_allowance_keeps_only_the_reels():
+    cfg = real()
+    cfg.schedule["reels_only"] = True
+    for d in range(6):
+        day = DAY + timedelta(days=d)
+        assert slots.active(cfg, day) == slots.reel_slots(cfg, day) and len(slots.active(cfg, day)) == 2
+        # Two image posts already out must not block the Reels.
+        images = [n for n in slots.NAMES if n not in slots.active(cfg, day)]
+        out = [post(f"{day}-{n}", f"{day}T00:0{k}") for k, n in enumerate(images)]
+        s = slots.make(cfg, day, slots.active(cfg, day)[-1])
+        assert slots.blocked(cfg, s.start, s, out) is None
+
+
+def test_a_reel_stopped_by_the_allowance_waits_an_hour_while_its_slot_is_open():
+    cfg = real()
+    state = {"slots": {"2027-01-05-midday": {"status": "waiting", "at": "2027-01-05T12:05:00+00:00"}}}
+    p = slots.plan(cfg, utc("2027-01-05T12:10"), [], state, False)
+    assert p.go and p.slot.name == "midday" and p.wait_s == 55 * 60
+    state["slots"]["2027-01-05-midday"]["at"] = "2027-01-05T14:20:00+00:00"
+    assert slots.plan(cfg, utc("2027-01-05T14:25"), [], state, False).slot.name == "evening"
+
+
+def test_each_run_starts_the_next_but_never_without_a_note():
+    text = (config.ROOT / ".github" / "workflows" / "daily.yml").read_text(encoding="utf-8")
+    step = text[text.index("Start the run for the next slot"):]
+    assert "outputs.go == 'true' && needs.record.result == 'success'" in step and "dry_run=false" in step

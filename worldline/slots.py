@@ -15,6 +15,10 @@ from zoneinfo import ZoneInfo
 UTC = timezone.utc
 NAMES = ("morning", "midday", "evening", "night")   # in order of the day
 IN_USE = {1: ("evening",), 2: ("morning", "evening"), 3: ("morning", "midday", "evening"), 4: NAMES}
+# Which slots are Reels, by number of posts a day. One row per day, in turn: half the posts, and every time of day gets
+# as many Reels as image posts, so comparing the two is fair.
+REELS = {1: [(0,), ()], 2: [(0,), (1,)], 3: [(0, 2), (1,), (0,), (1, 2), (2,), (0, 1)],
+         4: [(0, 2), (1, 3), (0, 3), (1, 2), (0, 1), (2, 3)]}
 FINAL = {"published", "skipped", "paused", "off"}   # this slot is finished: later runs leave it alone
 
 
@@ -38,9 +42,18 @@ class Plan:
     wait_s: int = 0
 
 
-def active(cfg) -> tuple[str, ...]:
-    """The slots in use, for the number of posts a day."""
-    return IN_USE[min(4, max(1, cfg.schedule["max_per_day"]))]
+def active(cfg, day: date | None = None) -> tuple[str, ...]:
+    """The slots in use, for the number of posts a day. When the Claude allowance is short, only that day's Reels."""
+    names = IN_USE[min(4, max(1, cfg.schedule["max_per_day"]))]
+    if day and cfg.schedule.get("reels_only"):
+        return reel_slots(cfg, day) or names
+    return names
+
+
+def reel_slots(cfg, day: date) -> tuple[str, ...]:
+    names = IN_USE[min(4, max(1, cfg.schedule["max_per_day"]))]
+    rows = REELS[len(names)]
+    return tuple(names[i] for i in rows[day.toordinal() % len(rows)])
 
 
 def make(cfg, day: date, name: str) -> Slot:
@@ -55,7 +68,7 @@ def make(cfg, day: date, name: str) -> Slot:
         return datetime(day.year, day.month, day.day, hour, minute, tzinfo=zone).astimezone(UTC)
     start = at(name)
     midnight = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=zone).astimezone(UTC)
-    later = [at(n) for n in active(cfg) if NAMES.index(n) > NAMES.index(name)]
+    later = [at(n) for n in active(cfg, day) if NAMES.index(n) > NAMES.index(name)]
     return Slot(day, name, start, min([start + timedelta(hours=s["window_hours"]), midnight, *later]))
 
 
@@ -71,7 +84,8 @@ def local_day(cfg, now: datetime) -> date:
 def open_slots(cfg, now: datetime) -> list[Slot]:
     """The slots a run starting now could fill: from `early_wait_hours` before each until it closes."""
     early = timedelta(hours=cfg.schedule["early_wait_hours"])
-    today = [make(cfg, local_day(cfg, now), n) for n in active(cfg)]
+    day = local_day(cfg, now)
+    today = [make(cfg, day, n) for n in active(cfg, day)]
     return [s for s in today if s.start - early <= now < s.end]
 
 
@@ -85,7 +99,7 @@ def by_clock(cfg, now: datetime) -> Slot:
     if s:
         return s
     day = local_day(cfg, now)
-    today = [make(cfg, day, n) for n in active(cfg)]
+    today = [make(cfg, day, n) for n in active(cfg, day)]
     return next((x for x in today if now < x.end), today[-1])
 
 
@@ -151,8 +165,10 @@ def _plan_slot(cfg, now: datetime, posts: list[dict], state: dict, slot: Slot) -
     if seen.get("attempts", 0) >= cfg.schedule["max_attempts_per_slot"]:
         return Plan(False, f"{slot.key} already failed {seen['attempts']} times", slot)
     begin = earliest(cfg, slot, posts)
+    if seen.get("status") == "waiting":     # the Claude allowance ran out: give it time to come back
+        begin = max(begin, datetime.fromisoformat(seen["at"]) + timedelta(minutes=cfg.schedule["allowance_retry_minutes"]))
     if begin >= slot.end:
-        return Plan(False, f"{slot.key} cannot keep the gap from the last post", slot)
+        return Plan(False, f"{slot.key} cannot start in time", slot)
     why = blocked(cfg, max(now, begin), slot, posts)
     if why:
         return Plan(False, why, slot)

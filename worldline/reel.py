@@ -12,6 +12,7 @@ from pathlib import Path
 from .slides import readable, sources_line
 
 W, H, FPS = 1080, 1920, 30
+SHORTEST, LONGEST = 7.0, 12.0   # seconds
 MIN_SIZE = 88
 WRITTEN_BY = "Written by AI from these reports"
 END = "Follow @worldline.daily"
@@ -40,10 +41,15 @@ def _marked(text: str, highlight: str) -> list[dict]:
 
 
 def timed(p: dict) -> tuple[list[dict], float]:
+    """When each scene starts and ends: long enough to read, 7 to 12 seconds in all. The hook's time is never cut."""
+    shown = scenes(p)
+    need = [max(2.2, 0.8 + 0.28 * (len(text.split()) + len(kick.split()) / 2)) for kick, text in shown]
+    rest = sum(need[1:])
+    fit = min(max(rest, SHORTEST - need[0]), LONGEST - need[0]) / rest
     t, out = 0.0, []
-    for n, (kick, text) in enumerate(scenes(p)):
+    for n, (kick, text) in enumerate(shown):
         words = _marked(text, p["highlight"] if n == 0 else "")
-        length = round(max(2.4, 1.0 + 0.34 * len(words)), 1)
+        length = need[n] * (fit if n else 1)
         out.append({"kick": kick, "words": words, "a": round(t, 2), "b": round(t + length, 2)})
         t += length
     return out, round(t, 2)
@@ -99,7 +105,7 @@ def video_problems(path: Path, seconds: float) -> list[str]:
     p = []
     m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", out)
     got = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0
-    if abs(got - seconds) > 0.5 or not 3 <= got <= 60:
+    if abs(got - seconds) > 0.5 or not SHORTEST - 0.3 <= got <= LONGEST + 0.3:
         p.append(f"the video lasts {got:.1f}s, expected {seconds:.1f}s")
     if not re.search(rf"Video: h264.*yuv420p.*{W}x{H}", out):
         p.append("the video is not H.264 at 1080x1920")

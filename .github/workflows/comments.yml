@@ -1,12 +1,18 @@
 name: WORLDLINE comment ideas
 
-# Once a day, writes three fact-checked comment ideas to comments.json on the state branch. A Claude scheduled
-# task sends them to the owner, who posts them by hand. This has no Instagram token and can post nothing.
-# GitHub's timer is erratic, so the main workflow starts this one too. Only the first run after 06:00 does any work.
+# Once a day, writes three checked comment ideas, each with a link to the exact post, to comments.json on the state
+# branch. A Claude scheduled task sends them to the owner, who posts them by hand. This only reads Instagram: no code
+# here can comment or post, and the token is given only to the step that reads the news accounts' newest posts.
+# GitHub's timer is erratic, so the main workflow starts this one too. Only the first run after 07:00 does any work.
 on:
   schedule:
     - cron: "53 5-12 * * *"
   workflow_dispatch:
+    inputs:
+      again:
+        description: "Write new ideas even if today's exist"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,6 +25,7 @@ jobs:
   comments:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment: instagram     # holds the Instagram token; only `main` may use it
     permissions:
       contents: write          # comments.json on state
     env:
@@ -37,7 +44,12 @@ jobs:
         with:
           node-version: "22"
       - run: npm install -g @anthropic-ai/claude-code
+      - name: Read the news accounts' newest posts (read-only)
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ vars.IG_USER_ID }}
+        run: python -m worldline comments --collect ${{ inputs.again && '--force' || '' }}
       - name: Write today's comment ideas
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: python -m worldline comments
+        run: python -m worldline comments ${{ inputs.again && '--force' || '' }}

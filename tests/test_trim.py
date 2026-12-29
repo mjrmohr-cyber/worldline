@@ -208,8 +208,11 @@ def test_the_writer_sees_only_facts_that_two_outlets_share(monkeypatch):
                 ("Trump will not sign the chip bill", [1, 2]), ("China objects to the bill", [1, 2]),
                 ("Allies are asked to restrict exports", [2, 1]), ("Farmers may lose sales", [1]),       # one outlet only
                 ("The bill was debated by Lindqvist", [1, 2]))]}                                          # a name only one has
+        if "candidates" in schema["properties"]:
+            return {"candidates": [{"id": 1, "true_and_fair": True, "clear": 4, "interesting": 4}]}
         d = draft()
-        return {**{k: getattr(d, k) for k in write._PROPS if k != "facts_used"}, "facts_used": [1, 2, 3]}
+        return {**{k: getattr(d, k) for k in write._PROPS if k not in ("facts_used", "hooks")}, "facts_used": [1, 2, 3],
+                "hooks": [{"hook": d.hook, "highlight": d.highlight}]}
     monkeypatch.setattr(write, "structured_call", call)
     monkeypatch.setattr(facts, "structured_call", call)
     story = Story([a, b])
@@ -217,10 +220,63 @@ def test_the_writer_sees_only_facts_that_two_outlets_share(monkeypatch):
     assert "China objects" in seen[1] and not any(x in seen[1] for x in ("Farmers", "Lindqvist", "Outlet:"))
     assert write.outlets_for(d.source_ids, used) == ["BBC", "DW"]
     write.write(story, "m", feedback=["x"], previous=d)
-    assert len(seen) == 3                                   # a rewrite does not ask for the facts again
+    assert len(seen) == 5 and sum("Items:" in x for x in seen) == 1     # a rewrite does not ask for the facts again
     story.facts = story.facts[:2]
     with pytest.raises(ValueError, match="too few facts"):
         write.write(story, "m")
+
+
+def hooks_run(monkeypatch, cands, marks, **options):
+    d = draft()
+    story = Story(items(), facts=[{"fact": f, "items": [1, 2], "related": False} for f in TEXT.split(". ")])
+
+    def call(model, system, user, schema):
+        if system == write.JUDGE:
+            return {"candidates": [{"id": n, "true_and_fair": t, "clear": c, "interesting": i} for n, (t, c, i) in enumerate(marks, 1)
+                                   if n <= user.count("\n[") - len(story.facts) + 1]}
+        return {**{k: getattr(d, k) for k in write._PROPS if k not in ("facts_used", "hooks")}, "facts_used": [1, 2],
+                "hooks": [{"hook": h, "highlight": m} for h, m in cands]}
+    monkeypatch.setattr(write, "structured_call", call)
+    monkeypatch.setattr(write, "numbered_items", lambda st: st.items)     # the sample outlets share their words
+    return write.write(story, "m", {**write.PLAIN, **options}, strict=False)[0]
+
+
+FIVE = [("Congress passed the chip bill unanimously", "passed the chip"), ("Trump will not sign the chip bill", "will not sign"),
+        ("China objects to the chip bill", "China objects"), ("Farmers may lose sales over the bill", "lose sales"),
+        ("Allies are asked to restrict exports", "restrict exports")]
+
+
+def test_the_best_true_hook_of_five_is_used_and_the_next_is_kept_in_reserve(monkeypatch):
+    d = hooks_run(monkeypatch, FIVE, [(True, 3, 3), (False, 5, 5), (True, 5, 4), (True, 4, 4), (True, 2, 5)])
+    assert d.hook == FIVE[2][0] and d.highlight == "China objects" and len(d.hooks) == 5 and not d.problems
+    assert [s["hook"] for s in d.spare] == [FIVE[3][0], FIVE[0][0]]          # untrue and unclear ones are out
+    swapped = d.without({"hook"})
+    assert swapped.hook == FIVE[3][0] and swapped.highlight == "lose sales" and swapped.without({"hook"}).without({"hook"}) is None
+
+
+def test_hooks_that_break_the_rules_never_reach_the_judge(monkeypatch):
+    bad = [("Shocking chip bill passed by Congress", "chip bill"), ("Senator Lindqvist wrote the chip bill", "chip bill")]
+    d = hooks_run(monkeypatch, [*bad, FIVE[2]], [(True, 4, 4)])
+    assert d.hook == FIVE[2][0] and not d.problems
+    assert "hook" in {p for p, _ in hooks_run(monkeypatch, bad, []).problems}
+    assert "hook" in {p for p, _ in hooks_run(monkeypatch, FIVE, [(False, 5, 5)] * 5).problems}
+
+
+def test_a_reels_hook_is_short_enough_for_two_seconds(monkeypatch):
+    long = ("China objects to the chip bill that Congress passed", "China objects")
+    assert hooks_run(monkeypatch, [long, FIVE[0]], [(True, 4, 4)], format="reel").hook == FIVE[0][0]
+    assert not write.hook_problems(*long, False) and write.hook_problems(*long, False, reel=True)
+    assert "4 to 8 words" in write.system({**write.PLAIN, "format": "reel"}, False) and "{" not in write.system(write.PLAIN, True).replace("{hook, highlight}", "").replace("{who, text}", "")
+
+
+def test_every_reel_lasts_seven_to_twelve_seconds():
+    from worldline import reel
+    for hook, a, b in ((4, 2, 2), (8, 9, 10), (8, 11, 12), (6, 5, 4)):
+        for slides_too in (True, False):
+            w = lambda n: " ".join(["word"] * n)
+            p = {"hook": w(hook), "highlight": "", "what_head": w(a) if slides_too else "", "why_head": w(b), "sub": w(a + b)}
+            parts, dur = reel.timed(p)
+            assert 6.99 <= dur <= 12.01 and parts[0]["b"] >= 0.28 * hook + 0.75 and parts[-1]["b"] - parts[-1]["a"] >= 1.5
 
 
 def test_a_carousel_dry_run_moves_on_when_a_story_is_too_thin(monkeypatch, tmp_path):

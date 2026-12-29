@@ -55,7 +55,7 @@ def record(cfg, slot_key: str, *, code: int | None, outcome: str, why: str, save
     s = state.slots(cfg.hosting)
     old = s.setdefault("slots", {}).get(slot.key, {})
     entry = {"at": now().isoformat(timespec="seconds"), "run_url": run_url, "attempts": old.get("attempts", 0)}
-    failed = False
+    failed = short = False
     if outcome == "published":
         done = history.in_slot(history.load(), slot.key) or {}
         entry |= {"status": "published", **{k: done.get(k) for k in ("number", "sentence", "permalink")}}
@@ -66,9 +66,12 @@ def record(cfg, slot_key: str, *, code: int | None, outcome: str, why: str, save
         entry |= {"status": outcome, "why": why}
     elif outcome == "settled":       # an earlier unclear post was found live and recorded; try this slot again
         entry |= {"status": "retry", "why": why}
-    elif code == 6:                  # the Claude allowance is used up: post less for a few days, no alarm
-        entry |= {"status": "skipped", "why": "the Claude allowance ran short"}
+    elif code == 6:                  # the Claude allowance is used up: only the Reels for 3 days, and say so once
+        told = learn.is_short(s.get("allowance_short"), now())
+        reel = slot.name in slots.reel_slots(cfg, slot.day)     # a Reel is tried again while its slot is open
+        entry |= {"status": "waiting" if reel else "skipped", "why": "the Claude allowance ran short"}
         s["allowance_short"] = entry["at"]
+        short = not told
     elif code == 2:
         entry |= {"status": "skipped", "why": "no story passed the checks"}
         s["failures"] = []
@@ -89,6 +92,9 @@ def record(cfg, slot_key: str, *, code: int | None, outcome: str, why: str, save
             state.set_paused(cfg.hosting, True, f"{row} runs failed in a row. Last problem: {text}")
         else:
             state.alert(cfg.hosting, _kind(text), text, run_url)
+    elif short:
+        state.alert(cfg.hosting, "allowance", "The Claude allowance ran short, so posts are being skipped to protect the Reels. "
+                    "For 3 days only the two Reels a day are made. Then it goes back to normal by itself.", run_url)
     elif warning:
         state.alert(cfg.hosting, "token", warning)
     gh.put_file(cfg.hosting, PAGE, page(cfg, s).encode(), f"Status page: {slot.key} {entry['status']}")
@@ -125,5 +131,5 @@ def page(cfg, s: dict) -> str:
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>WORLDLINE status</title>
 <style>body{{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px;background:#F3EFE6;color:#141414}}
 th{{text-align:left;vertical-align:top;white-space:nowrap;padding:8px 16px 8px 0}}td{{padding:8px 0}}a{{color:#C8352B}}</style>
-<h1>WORLDLINE</h1><p>Recent posts, {e(' and '.join(cfg.schedule[n] for n in slots.active(cfg)))} London time.</p>
+<h1>WORLDLINE</h1><p>Recent posts, {e(', '.join(cfg.schedule[n] for n in slots.active(cfg)))} London time.</p>
 <table>{''.join(rows)}</table></html>"""

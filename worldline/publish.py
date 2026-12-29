@@ -202,6 +202,11 @@ class Instagram:
                 raise
             return {r["name"]: r["values"][0]["value"] for r in rows if r.get("values")}
 
+    def others_media(self, username: str, limit: int = 25) -> list[dict]:
+        """Another professional account's newest posts, as Meta's business discovery gives them. Read-only."""
+        fields = f"business_discovery.username({username}){{media.limit({limit}){{caption,permalink,timestamp,comments_count}}}}"
+        return self._call("GET", self.user_id, params={"fields": fields})["business_discovery"].get("media", {}).get("data", [])
+
     def permalink(self, media_id: str) -> str | None:
         try:
             return self._call("GET", media_id, params={"fields": "permalink"}).get("permalink")

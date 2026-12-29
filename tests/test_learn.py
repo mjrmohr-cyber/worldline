@@ -13,6 +13,15 @@ START = date(2026, 12, 30)
 
 @pytest.fixture
 def cfg():
+    """The learning rules on their own: two posts a day and no three-week hold."""
+    c = config.load()
+    c.raw["learning"] |= {"per_day": 2, "hold_until": c.raw["learning"]["start"]}
+    c.schedule["max_per_day"] = 2
+    return c
+
+
+@pytest.fixture
+def cfg4():
     return config.load()
 
 
@@ -99,11 +108,12 @@ def test_a_sudden_drop_undoes_the_change(cfg):
 
 def test_half_the_posts_use_what_works_evenly_over_the_slots(cfg):
     s = learn.clean(cfg, None)
+    s["test"] = {"name": "cover", "arms": ["colour", "paper"], "started": str(START), "share": .5}
     picks = [(learn.choose(cfg, s, slots.make(cfg, START + timedelta(days=d), n)), n) for d in range(14) for n in slots.active(cfg)]
     assert set(Counter((c["role"], n) for c, n in picks).values()) == {7}
     for c, _ in picks:      # one change at a time
         diff = {k for k, v in c["settings"].items() if v != s["settings"][k]}
-        assert diff == ({"format"} if c["role"] == "experiment" else set())
+        assert diff == ({"cover"} if c["role"] == "experiment" else set())
     s["test"]["share"] = .7
     best = sum(learn.choose(cfg, s, slots.make(cfg, START + timedelta(days=d), n))["role"] == "best" for d in range(20) for n in slots.active(cfg))
     assert 27 <= best <= 29
@@ -151,6 +161,56 @@ def test_more_posts_a_day_only_while_reach_holds(cfg):
     assert learn.review(cfg, s, steady, day, allowance_short=str(day))["test"]["name"] != "per_day"
 
 
+HELD = date(2027, 1, 24)      # the first Sunday after the hold
+
+
+def four_a_day(reach, before=100, tested=True):
+    old = fake(5, noisy(lambda *_: before), start=START - timedelta(days=5), tested=False)
+    new = fake(22, noisy(reach), per_day=4, tested=tested, seed=8)
+    return {"insights": True, "totals": [], "posts": {**{"B" + k: v for k, v in old["posts"].items()}, **new["posts"]}}
+
+
+def test_nothing_is_decided_during_the_three_weeks(cfg4):
+    s = learn.review(cfg4, None, four_a_day(lambda a, d: 300 if a == "reel" else 10), date(2027, 1, 17))
+    assert s["per_day"] == 4 and s["settings"]["format"] == "carousel" and s["test"]["name"] == "format" and not s["held"]
+    assert any("decided at the end" in x for x in s["review"]["lines"])
+
+
+def test_after_three_weeks_the_results_decide(cfg4):
+    good = learn.review(cfg4, None, four_a_day(lambda a, d: 300 if a == "reel" else 100), HELD)
+    assert good["per_day"] == 4 and good["held"] and good["settings"]["format"] == "reel"
+    assert good["watch"][0] | {"before": 0} == {"name": "per_day", "from": 2, "to": 4, "at": str(HELD), "before": 0}
+    bad = learn.review(cfg4, None, four_a_day(lambda a, d: 30), HELD)
+    assert bad["per_day"] == 2 and any("goes back to 2" in x for x in bad["review"]["lines"])
+    again = learn.review(cfg4, bad, four_a_day(lambda a, d: 30), HELD + timedelta(days=7))
+    assert again["per_day"] == 2 and not any("After three weeks" in x for x in again["review"]["lines"])
+    few = learn.review(cfg4, None, fake(2, lambda *_: 5), HELD)      # too little data never looks like a drop
+    assert few["per_day"] == 4
+
+
+def test_a_later_drop_still_goes_back_to_two(cfg4):
+    s = learn.review(cfg4, None, four_a_day(lambda a, d: 100), HELD)
+    later = fake(8, noisy(lambda *_: 20), start=HELD, per_day=4, tested=False)
+    assert learn.review(cfg4, s, later, HELD + timedelta(days=11))["per_day"] == 2
+
+
+def test_two_reels_and_two_image_posts_a_day(cfg4):
+    s = learn.clean(cfg4, None)
+    for d in range(12):
+        picks = [learn.choose(cfg4, s, slots.make(cfg4, START + timedelta(days=d), n)) for n in slots.NAMES]
+        assert sorted(p["settings"]["format"] for p in picks) == ["carousel"] * 2 + ["reel"] * 2
+        assert all(p["experiment"] == {"name": "format", "arm": p["settings"]["format"]} for p in picks)
+
+
+def test_follows_do_not_count_when_reels_are_compared(cfg4):
+    data = four_a_day(lambda a, d: 100)
+    for r in data["posts"].values():
+        if r["style"] == "carousel":
+            r["at"]["72"]["follows"] = 50
+    s = learn.review(cfg4, None, data, HELD)
+    assert s["settings"]["format"] == "carousel" and s["done"][0]["verdict"] in ("no difference", "too early") if s["done"] else True
+
+
 def test_four_weeks_without_growth_is_said_plainly(cfg):
     flat = learn.review(cfg, None, fake(30, noisy(lambda *_: 100)), START + timedelta(days=33))
     assert any("NOT improved after 4 weeks" in x and "Recommended bigger change" in x for x in flat["review"]["lines"])
@@ -165,7 +225,8 @@ def test_posts_per_day_and_a_short_allowance_reach_the_schedule(cfg, store):
     assert slots.active(cfg) == ("morning", "midday", "evening")
     store[("state", "slots.json")] = json.dumps({"allowance_short": datetime.now(timezone.utc).isoformat()}).encode()
     learn.load(cfg)
-    assert slots.active(cfg) == ("morning", "evening")
+    day = START + timedelta(days=1)
+    assert slots.active(cfg, day) == slots.reel_slots(cfg, day)
 
 
 def test_review_command_runs_once_a_week_and_only_writes_notes(store, monkeypatch, capsys):

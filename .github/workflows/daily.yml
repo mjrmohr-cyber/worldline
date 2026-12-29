@@ -1,10 +1,11 @@
 name: WORLDLINE
 
-# One to four posts a day (two to start with), with nobody in the loop.
+# Up to four posts a day, with nobody in the loop.
 #
 # GitHub's timers are best-effort: of these tries only a few a day really start, often hours off.
 # So every run asks the gate: is a slot open, is it still unfilled, is publishing paused? A run that
 # is early waits for its slot; one that is late goes at once; all others stop within seconds.
+# After each slot the run starts the next one itself, which then waits, so the day does not depend on the timer.
 # The rules live in worldline/slots.py and the times in config.toml.
 on:
   schedule:
@@ -224,3 +225,7 @@ jobs:
           gh workflow enable review.yml -R "$GITHUB_REPOSITORY"
           gh workflow enable comments.yml -R "$GITHUB_REPOSITORY"
           gh workflow run comments.yml -R "$GITHUB_REPOSITORY" --ref main   # does nothing if today's ideas exist
+      # Only after a run that had a slot and wrote down how it went, so this always comes to an end.
+      - name: Start the run for the next slot
+        if: needs.prepare.outputs.go == 'true' && needs.record.result == 'success'
+        run: gh workflow run daily.yml -R "$GITHUB_REPOSITORY" --ref main -f dry_run=false
