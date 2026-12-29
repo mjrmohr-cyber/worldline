@@ -1,23 +1,18 @@
 # WORLDLINE
 
-The world, in one sentence. One to four Instagram posts a day at [@worldline.daily](https://www.instagram.com/worldline.daily/), made, published and improved automatically. No laptop and no approval needed.
+The world, in one sentence. Four Instagram posts a day at [@worldline.daily](https://www.instagram.com/worldline.daily/), made, published and improved automatically. No laptop and no approval needed.
 
 Instagram bio: `The world, in one sentence. Every day. Written by AI.`
 
 ## A normal day
 
-| Posts a day | Slots (London time) |
-|---|---|
-| 1 | 18:00 |
-| 2 (the start) | 07:30 and 18:00 |
-| 3 | 07:30, 12:30 and 18:00 |
-| 4 | 07:30, 12:30, 18:00 and 21:30 |
+Four slots, in London time: **07:30, 12:00, 16:30 and 20:30**. Two are Reels and two are carousels or single images. The times take turns, so that each gets as many Reels as image posts.
 
-A slot is skipped once it is 5 hours late, or when the next one starts.
+A slot is skipped once it is 3 hours late. Posts are always at least 3 hours apart. If the weekly review goes back to 2 a day, the slots are 07:30 and 16:30.
 
 For each slot, GitHub gathers the news, picks a story, lists the facts in the reports, writes from those facts only, fact-checks the result, designs it, checks the finished post and publishes it. The post is then shared to our own Story, and `data/history.json` is saved back to this repo.
 
-GitHub's timer is erratic: it is set to try every half hour, but only a few tries a day really start. A run that is up to 5 hours early waits for its slot. A run that is late posts at once. The change between GMT and BST is handled.
+GitHub's timer is erratic: it is set to try every half hour, but only a few tries a day really start. A run that is up to 5 hours early waits for its slot. A run that is late posts at once. After each slot, the run starts the next one itself, so only the morning depends on the timer. The change between GMT and BST is handled.
 
 - Recent posts and skipped slots: <https://mjrmohr-cyber.github.io/worldline/preview/>
 - Times and limits: `[schedule]` in `config.toml`
@@ -25,11 +20,13 @@ GitHub's timer is erratic: it is set to try every half hour, but only a few trie
 ## The formats
 
 - **Carousel** (4 or 5 slides): the hook, what happened, sometimes what each side says, why it matters, sources.
-- **Reel** (10 to 20 seconds): the same words as moving text. Our own design and fonts only, with a silent sound track, so nothing needs a licence. Instagram takes no alt text for Reels.
+- **Reel** (7 to 12 seconds): moving text that opens with the most surprising true fact, in at most 8 words. Our own design and fonts only, with a silent sound track, so nothing needs a licence. Instagram takes no alt text for Reels.
 - **Single image:** the hook with one line under it. Also used when a story has too few facts for slides.
 - **Story:** a tall card (or the Reel itself), shared once after each post. If that fails, the post stands. The official API can't link a Story to the post.
 
-**Topics:** Claude rates each story for significance and for interest (1 to 5). A story qualifies with significance 3 or interest 4. Topics are not capped, but the subject of the last post steps back a little.
+**Topics:** Claude rates each story for significance and for interest (1 to 5). It also rates how likely someone is to send the story to a friend, and that counts as much as the other two. A story qualifies with significance 3 or interest 4, but one below significance 4 also needs some interest or a fair chance of being shared. After 2 posts on one subject in a day (war and politics count as one), other subjects go first, and a subject the day has not had yet gets a small lift.
+
+**Hooks:** five are written for every post. A separate check throws out any that are not true and fair, and picks the clearest and most interesting of the rest.
 
 **News sources:** only what outlets publish in their own feeds, listed in `config.toml`. Article pages are not read, because several outlets forbid AI use of them.
 
@@ -40,7 +37,8 @@ GitHub's timer is erratic: it is set to try every half hour, but only a few trie
 3. **Tests one thing at a time.** About half the posts use what works best, moving towards 70% as evidence grows. The rest try one other value.
 4. **Decides cautiously.** A winner needs at least 10 posts on each side, a gap that chance would produce less than 5% of the time, and a lead that survives without its best post.
 5. **Undoes mistakes.** After a change, if typical reach falls below 60% of what it was and chance is unlikely, the change is reversed and not tried again for 90 days.
-6. **Posts per day.** One more a day is tried for two weeks only while reach holds up, and dropped if it doesn't. If the Claude allowance runs short, there is one post fewer for 3 days.
+6. **Posts per day.** Four a day until 20 January 2027, whatever the results. The first review after that compares reach and goes back to 2 if it clearly dropped. The Reels test is decided in the same review.
+7. **Claude allowance.** If it runs short, only the two Reels a day are made for 3 days, and Claude tells you.
 
 It can only choose from the lists in `[learning.options]` in `config.toml`. It can't invent a setting, change a rule or edit its code. To forbid something, delete it from its list.
 
@@ -69,9 +67,9 @@ Nobody reviews the posts, so if any check fails, nothing is posted. The rules ar
 
 ## Messages
 
-**Comment ideas:** every morning Claude sends three comments to post by hand on news accounts, each under 30 words. `comments.yml` writes them from the day's biggest stories, using only facts two outlets share, and fact-checks them again. Deaths, attacks, crime and disasters are left out. Nothing is posted for you, and this workflow has no Instagram token.
+**Comment ideas:** every morning Claude sends three comments to post by hand, each with a link to the exact post it is for. `comments.yml` reads the newest posts of the accounts in `[accounts]` through Meta's official API, picks light subjects, and writes a comment under 30 words from what the post or a matching report says. A separate check looks at the facts, the tone, and whether it fits that one post. Politics, war, religion, crime, health, deaths and disasters are left out. Nothing is posted for you.
 
-Claude messages you only when a run fails, publishing is paused, or a token stops working. It also warns you from 30 days before the Claude token runs out, and sends a summary every Sunday evening.
+Claude messages you only when a run fails, publishing is paused, a token stops working, or posts are skipped because the Claude allowance ran short. It also warns you from 30 days before the Claude token runs out, and sends a summary every Sunday evening.
 
 ## Settings on GitHub
 
