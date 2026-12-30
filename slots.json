@@ -53,5 +53,99 @@
       "permalink": "https://www.instagram.com/reel/DhkHhFPB9Yk/"
     }
   },
-  "failures": []
+  "failures": [],
+  "pending": {
+    "container": "18104216387214128",
+    "caption": "Google says code from two of its Gemini AI models was stolen or copied in a cyber-attack.\n\nThe models are Gemini 4 Hydrogen and Gemini 4 Carbon, and the code was accessed in a testing environment. The breach took place around Christmas, and Google announced it on Tuesday.\n\nSources: Al Jazeera · BBC · DW · France 24 · Guardian\nWritten by AI from the reporting above. Spot an error? Tell us in the comments.\n\n#Google #GeminiAI #CyberSecurity",
+    "meta": {
+      "date": "2026-12-30",
+      "slot": "2026-12-30-midday",
+      "number": 11,
+      "sentence": "Google says code from two of its Gemini AI models was stolen or copied in a cyber-attack.",
+      "category": "Conflict",
+      "outlets": [
+        "Al Jazeera",
+        "BBC",
+        "DW",
+        "France 24",
+        "Guardian"
+      ],
+      "links": [
+        "https://www.bbc.co.uk/news/articles/cw3dd82971jgo?at_medium=RSS&at_campaign=rss",
+        "https://www.aljazeera.com/economy/2026/12/30/google-says-hackers-stole-code-from-gemini-ai-models?traffic_source=rss",
+        "https://www.france24.com/en/technology/20261230-hacker-copied-code-for-two-gemini-ai-models-google-says",
+        "https://www.theguardian.com/technology/2026/dec/29/google-says-hackers-stole-code-linked-to-gemini-ai-models-over-christmas",
+        "https://www.dw.com/en/google-s-gemini-ai-code-stolen-by-unknown-hacker/a-80318827?maca=en-rss-en-all-1573-rdf"
+      ],
+      "vector": {
+        "google": 0.454309264080804,
+        "gemini": 0.41143278910838627,
+        "code": 0.3438563572245976,
+        "hacker": 0.29628531898736704,
+        "model": 0.26486653052042514,
+        "christm": 0.19458211540821177,
+        "stolen": 0.16495085102632778,
+        "tech": 0.15341452198245228,
+        "hydroge": 0.136192024069857,
+        "carbon": 0.136192024069857,
+        "cyber-a": 0.13066858947111998,
+        "hack": 0.12565932696937418,
+        "stole": 0.11952506709238842,
+        "breach": 0.10531347309136321,
+        "linked": 0.10194507220166557,
+        "cutting": 0.09422153089640548,
+        "fbi": 0.08930032069850725,
+        "giant": 0.0870368511224259,
+        "accesse": 0.08452811701900811,
+        "copied": 0.08262565194833228,
+        "unknown": 0.08194635443388,
+        "testing": 0.06756707607724116,
+        "environ": 0.06326491732250791,
+        "clarity": 0.061925935230813536,
+        "openai": 0.06117218857489474,
+        "tuesday": 0.059722278473629986,
+        "steal": 0.0580056349394434,
+        "alphabe": 0.0580056349394434,
+        "copie": 0.0580056349394434,
+        "anthrop": 0.057277207736552344,
+        "involvi": 0.057201365118090375,
+        "prompt": 0.056826275621186764,
+        "greater": 0.056826275621186764,
+        "adds": 0.05564875397615771,
+        "expert": 0.05535123411195424,
+        "type": 0.05274220795676752,
+        "wave": 0.052105463545255595,
+        "advance": 0.052105463545255595,
+        "nature": 0.05040146433906064,
+        "rise": 0.04935707396591649
+      },
+      "hook": "Google says Gemini AI code was stolen or copied in a hack",
+      "style": "single",
+      "kind_of_story": "tech",
+      "war": false,
+      "experiment": {
+        "name": "format",
+        "arm": "carousel"
+      },
+      "role": "best",
+      "features": {
+        "format": "single",
+        "topic": "tech",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 12,
+        "hook_question": false,
+        "caption_chars": 441,
+        "caption": "standard",
+        "question": false,
+        "hashtags": 3,
+        "sources": 5,
+        "topics": "mix",
+        "significance": 4,
+        "interest": 4,
+        "share": 4,
+        "seconds": null
+      }
+    }
+  }
 }
