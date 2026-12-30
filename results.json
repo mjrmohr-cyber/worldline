@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-29T22:45:52+00:00",
+  "updated": "2026-12-30T08:00:10+00:00",
   "insights": true,
   "posts": {
     "18100003511268406": {
@@ -23,7 +23,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 154.6
+        "age_h": 163.9
       },
       "compare": {
         "likes": 3,
@@ -48,7 +48,7 @@
           "shares": 0,
           "follows": 0,
           "profile_visits": 0,
-          "age_h": 154.6
+          "age_h": 163.9
         }
       }
     },
@@ -73,7 +73,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 130.5
+        "age_h": 139.7
       },
       "compare": {
         "likes": 2,
@@ -111,7 +111,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 100.8
+        "age_h": 110.1
       },
       "compare": {
         "likes": 1,
@@ -149,7 +149,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 82.8
+        "age_h": 92.0
       },
       "compare": {
         "likes": 2,
@@ -199,7 +199,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 1,
-        "age_h": 58.4
+        "age_h": 67.6
       },
       "compare": {
         "likes": 2,
@@ -214,7 +214,19 @@
       },
       "role": null,
       "features": null,
-      "at": {}
+      "at": {
+        "72": {
+          "likes": 2,
+          "comments": 0,
+          "reach": 2,
+          "views": 4,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 1,
+          "age_h": 67.6
+        }
+      }
     },
     "17874470328660916": {
       "slot": "2026-12-28-morning",
@@ -237,7 +249,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 39.3
+        "age_h": 48.5
       },
       "role": null,
       "features": null,
@@ -276,7 +288,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 28.8
+        "age_h": 38.0
       },
       "role": null,
       "features": null,
@@ -318,11 +330,23 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 13.9
+        "age_h": 23.1
       },
       "role": null,
       "features": null,
-      "at": {}
+      "at": {
+        "24": {
+          "likes": 2,
+          "comments": 0,
+          "reach": 2,
+          "views": 2,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 0,
+          "age_h": 23.1
+        }
+      }
     },
     "18110627633648374": {
       "slot": "2026-12-29-evening",
@@ -350,7 +374,53 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 4.8
+        "age_h": 14.0
+      },
+      "at": {}
+    },
+    "18086077445713803": {
+      "slot": "2026-12-30-morning",
+      "number": 10,
+      "hook": "Hours before US struck Cuba, bets were placed",
+      "sentence": "New Polymarket accounts bet on a US military strike on Cuba hours before the action took place.",
+      "style": "reel",
+      "category": "Conflict",
+      "kind_of_story": "economy",
+      "war": false,
+      "experiment": {
+        "name": "format",
+        "arm": "reel"
+      },
+      "role": "experiment",
+      "features": {
+        "format": "reel",
+        "topic": "economy",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 8,
+        "hook_question": false,
+        "caption_chars": 303,
+        "caption": "standard",
+        "question": false,
+        "hashtags": 3,
+        "sources": 2,
+        "topics": "mix",
+        "significance": 3,
+        "interest": 5,
+        "share": 5,
+        "seconds": 8.84
+      },
+      "permalink": "https://www.instagram.com/reel/DhkHhFPB9Yk/",
+      "published_at": "2026-12-30T07:29:37.888712+00:00",
+      "latest": {
+        "likes": 0,
+        "comments": 0,
+        "reach": 0,
+        "views": 0,
+        "saved": 0,
+        "shares": 0,
+        "ig_reels_avg_watch_time": 0,
+        "age_h": 0.5
       },
       "at": {}
     }
@@ -358,6 +428,11 @@
   "totals": [
     {
       "date": "2026-12-29",
+      "followers": 3,
+      "views": 50
+    },
+    {
+      "date": "2026-12-30",
       "followers": 3,
       "views": 50
     }
