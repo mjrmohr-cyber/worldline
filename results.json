@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-30T17:07:17+00:00",
+  "updated": "2026-12-30T22:48:04+00:00",
   "insights": true,
   "posts": {
     "18100003511268406": {
@@ -23,7 +23,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 173.0
+        "age_h": 178.7
       },
       "compare": {
         "likes": 3,
@@ -73,7 +73,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 148.8
+        "age_h": 154.5
       },
       "compare": {
         "likes": 2,
@@ -88,7 +88,19 @@
       },
       "role": null,
       "features": null,
-      "at": {}
+      "at": {
+        "168": {
+          "likes": 2,
+          "comments": 0,
+          "reach": 4,
+          "views": 14,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 0,
+          "age_h": 154.5
+        }
+      }
     },
     "17964669618261196": {
       "slot": null,
@@ -111,7 +123,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 119.2
+        "age_h": 124.9
       },
       "compare": {
         "likes": 1,
@@ -149,7 +161,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 101.1
+        "age_h": 106.8
       },
       "compare": {
         "likes": 2,
@@ -199,7 +211,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 1,
-        "age_h": 76.7
+        "age_h": 82.4
       },
       "compare": {
         "likes": 2,
@@ -249,7 +261,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 57.6
+        "age_h": 63.3
       },
       "role": null,
       "features": null,
@@ -264,6 +276,17 @@
           "follows": 0,
           "profile_visits": 0,
           "age_h": 39.3
+        },
+        "72": {
+          "likes": 2,
+          "comments": 0,
+          "reach": 2,
+          "views": 3,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 0,
+          "age_h": 63.3
         }
       }
     },
@@ -288,7 +311,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 47.1
+        "age_h": 52.8
       },
       "role": null,
       "features": null,
@@ -330,7 +353,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 32.2
+        "age_h": 37.9
       },
       "role": null,
       "features": null,
@@ -374,7 +397,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 23.1
+        "age_h": 28.8
       },
       "at": {
         "24": {
@@ -432,7 +455,7 @@
         "saved": 0,
         "shares": 0,
         "ig_reels_avg_watch_time": 3618,
-        "age_h": 9.6
+        "age_h": 15.3
       },
       "at": {}
     },
@@ -479,7 +502,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 5.1
+        "age_h": 10.8
       },
       "at": {}
     },
@@ -518,14 +541,61 @@
       "permalink": "https://www.instagram.com/reel/DhlFTh_tzeF/",
       "published_at": "2026-12-30T16:29:43.944315+00:00",
       "latest": {
-        "likes": 0,
+        "likes": 1,
         "comments": 0,
-        "reach": 1,
-        "views": 1,
+        "reach": 5,
+        "views": 7,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 981,
-        "age_h": 0.6
+        "ig_reels_avg_watch_time": 5721,
+        "age_h": 6.3
+      },
+      "at": {}
+    },
+    "17989902146904630": {
+      "slot": "2026-12-30-night",
+      "number": 13,
+      "hook": "More than 500 manatees crowd into one Florida state park",
+      "sentence": "More than 500 manatees gather in the warmer waters of Florida’s Blue Spring state park during a cold snap, Guardian reports.",
+      "style": "single",
+      "category": "Climate",
+      "kind_of_story": "other",
+      "war": false,
+      "experiment": {
+        "name": "format",
+        "arm": "carousel"
+      },
+      "role": "best",
+      "features": {
+        "format": "single",
+        "topic": "other",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 10,
+        "hook_question": false,
+        "caption_chars": 446,
+        "caption": "standard",
+        "question": false,
+        "hashtags": 3,
+        "sources": 1,
+        "topics": "mix",
+        "significance": 1,
+        "interest": 4,
+        "share": 5,
+        "seconds": null
+      },
+      "permalink": "https://www.instagram.com/p/Dhlg4ndj9W_/",
+      "published_at": "2026-12-30T20:30:13.500907+00:00",
+      "latest": {
+        "likes": 1,
+        "comments": 0,
+        "reach": 2,
+        "views": 7,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 2.3
       },
       "at": {}
     }
@@ -539,7 +609,7 @@
     {
       "date": "2026-12-30",
       "followers": 3,
-      "views": 64
+      "views": 77
     }
   ],
   "report": {
