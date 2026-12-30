@@ -42,6 +42,15 @@
       "number": 8,
       "sentence": "Sheikh Hasina, Bangladesh’s ousted leader, fails to get back into Bangladesh in an attempted return across the border from India.",
       "permalink": "https://www.instagram.com/p/DhhsWWzCU84/"
+    },
+    "2026-12-30-morning": {
+      "at": "2026-12-30T07:30:46+00:00",
+      "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/52671576355",
+      "attempts": 0,
+      "status": "published",
+      "number": 10,
+      "sentence": "New Polymarket accounts bet on a US military strike on Cuba hours before the action took place.",
+      "permalink": "https://www.instagram.com/reel/DhkHhFPB9Yk/"
     }
   },
   "failures": [],
