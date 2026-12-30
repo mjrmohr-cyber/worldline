@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-30T08:00:10+00:00",
+  "updated": "2026-12-30T17:07:17+00:00",
   "insights": true,
   "posts": {
     "18100003511268406": {
@@ -23,7 +23,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 163.9
+        "age_h": 173.0
       },
       "compare": {
         "likes": 3,
@@ -73,7 +73,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 139.7
+        "age_h": 148.8
       },
       "compare": {
         "likes": 2,
@@ -111,7 +111,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 110.1
+        "age_h": 119.2
       },
       "compare": {
         "likes": 1,
@@ -149,7 +149,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 92.0
+        "age_h": 101.1
       },
       "compare": {
         "likes": 2,
@@ -199,7 +199,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 1,
-        "age_h": 67.6
+        "age_h": 76.7
       },
       "compare": {
         "likes": 2,
@@ -249,7 +249,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 48.5
+        "age_h": 57.6
       },
       "role": null,
       "features": null,
@@ -288,7 +288,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 38.0
+        "age_h": 47.1
       },
       "role": null,
       "features": null,
@@ -330,7 +330,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 23.1
+        "age_h": 32.2
       },
       "role": null,
       "features": null,
@@ -374,9 +374,21 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 14.0
+        "age_h": 23.1
       },
-      "at": {}
+      "at": {
+        "24": {
+          "likes": 2,
+          "comments": 0,
+          "reach": 2,
+          "views": 9,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 0,
+          "age_h": 23.1
+        }
+      }
     },
     "18086077445713803": {
       "slot": "2026-12-30-morning",
@@ -413,14 +425,107 @@
       "permalink": "https://www.instagram.com/reel/DhkHhFPB9Yk/",
       "published_at": "2026-12-30T07:29:37.888712+00:00",
       "latest": {
-        "likes": 0,
+        "likes": 1,
         "comments": 0,
-        "reach": 0,
-        "views": 0,
+        "reach": 8,
+        "views": 11,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 0,
-        "age_h": 0.5
+        "ig_reels_avg_watch_time": 3618,
+        "age_h": 9.6
+      },
+      "at": {}
+    },
+    "18217154095367521": {
+      "slot": "2026-12-30-midday",
+      "number": 11,
+      "hook": "Google says Gemini AI code was stolen or copied in a hack",
+      "sentence": "Google says code from two of its Gemini AI models was stolen or copied in a cyber-attack.",
+      "style": "single",
+      "category": "Conflict",
+      "kind_of_story": "tech",
+      "war": false,
+      "experiment": {
+        "name": "format",
+        "arm": "carousel"
+      },
+      "role": "best",
+      "features": {
+        "format": "single",
+        "topic": "tech",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 12,
+        "hook_question": false,
+        "caption_chars": 441,
+        "caption": "standard",
+        "question": false,
+        "hashtags": 3,
+        "sources": 5,
+        "topics": "mix",
+        "significance": 4,
+        "interest": 4,
+        "share": 4,
+        "seconds": null
+      },
+      "permalink": "https://www.instagram.com/p/DhkmX-QD-vV/",
+      "published_at": "2026-12-30T11:58:50.491864+00:00",
+      "latest": {
+        "likes": 1,
+        "comments": 0,
+        "reach": 2,
+        "views": 2,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 5.1
+      },
+      "at": {}
+    },
+    "18176064397477222": {
+      "slot": "2026-12-30-evening",
+      "number": 12,
+      "hook": "An 11-year-old is Mongolia’s new spiritual leader",
+      "sentence": "Mongolia enthrones an 11-year-old boy as a new spiritual leader, drawing criticism from China, NPR reports.",
+      "style": "reel",
+      "category": "World",
+      "kind_of_story": "culture",
+      "war": false,
+      "experiment": {
+        "name": "format",
+        "arm": "reel"
+      },
+      "role": "experiment",
+      "features": {
+        "format": "reel",
+        "topic": "culture",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 7,
+        "hook_question": false,
+        "caption_chars": 437,
+        "caption": "standard",
+        "question": true,
+        "hashtags": 3,
+        "sources": 1,
+        "topics": "mix",
+        "significance": 3,
+        "interest": 4,
+        "share": 4,
+        "seconds": 8.56
+      },
+      "permalink": "https://www.instagram.com/reel/DhlFTh_tzeF/",
+      "published_at": "2026-12-30T16:29:43.944315+00:00",
+      "latest": {
+        "likes": 0,
+        "comments": 0,
+        "reach": 1,
+        "views": 1,
+        "saved": 0,
+        "shares": 0,
+        "ig_reels_avg_watch_time": 981,
+        "age_h": 0.6
       },
       "at": {}
     }
@@ -434,14 +539,14 @@
     {
       "date": "2026-12-30",
       "followers": 3,
-      "views": 50
+      "views": 64
     }
   ],
   "report": {
     "lines": [
       "Followers: 3.",
       "Views: no comparison yet, as a full week of view counts is needed.",
-      "Widest reach this week: No. 001, US President Donald Trump says there is no immediate plan for new military action against Iran after his first meeting with Israeli Prime Minister Gadi Eisenkot in Florida. (5 people, https://www.instagram.com/p/DhSl3Q_jQaA/). One post proves nothing."
+      "Widest reach this week: No. 010, Hours before US struck Cuba, bets were placed (8 people, https://www.instagram.com/reel/DhkHhFPB9Yk/). One post proves nothing."
     ]
   }
 }
