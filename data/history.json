@@ -814,6 +814,87 @@
       "permalink": "https://www.instagram.com/p/DhkmX-QD-vV/",
       "published_at": "2026-12-30T11:58:50.491864+00:00",
       "story_id": "18115031468246477"
+    },
+    {
+      "status": "published",
+      "kind": "daily",
+      "date": "2026-12-30",
+      "slot": "2026-12-30-evening",
+      "number": 12,
+      "sentence": "Mongolia enthrones an 11-year-old boy as a new spiritual leader, drawing criticism from China, NPR reports.",
+      "category": "World",
+      "outlets": [
+        "NPR"
+      ],
+      "links": [
+        "https://www.npr.org/2026/12/29/g-s1-161551/mongolia-enthrones-11-year-old-boy-as-new-spiritual-leader-drawing-chinas-criticism"
+      ],
+      "vector": {
+        "mongoli": 0.4467457505478859,
+        "buddhis": 0.4097900001867537,
+        "china": 0.27710517188440575,
+        "boy": 0.25870805884216885,
+        "leader": 0.24310816850351258,
+        "dalai": 0.21836720181368866,
+        "lama": 0.21836720181368866,
+        "year-ol": 0.20564456033507894,
+        "become": 0.18712164632960634,
+        "enthron": 0.17278927497693067,
+        "issue": 0.1678727284548041,
+        "spiritu": 0.16238812572969902,
+        "drawing": 0.16238812572969902,
+        "tibetan": 0.15432036759310042,
+        "critici": 0.1292596218404772,
+        "eleven-": 0.12456065033489212,
+        "selecti": 0.10205212928966224,
+        "closely": 0.10205212928966224,
+        "contest": 0.10205212928966224,
+        "bogd": 0.10049474839255981,
+        "side": 0.08725084914085951,
+        "warning": 0.07758027638858778,
+        "top": 0.07134067442873383,
+        "politic": 0.0676846210718586,
+        "publicl": 0.05935381728558583,
+        "recogni": 0.05935381728558583,
+        "lineage": 0.05935381728558583,
+        "image": 0.0558394372280225,
+        "2023.": 0.054712002130441084,
+        "highest": 0.052341733378808854,
+        "country": 0.05148557682857866,
+        "child": 0.0450120304914071,
+        "credit": 0.03797156520343438
+      },
+      "hook": "An 11-year-old is Mongolia’s new spiritual leader",
+      "style": "reel",
+      "kind_of_story": "culture",
+      "war": false,
+      "experiment": {
+        "name": "format",
+        "arm": "reel"
+      },
+      "role": "experiment",
+      "features": {
+        "format": "reel",
+        "topic": "culture",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 7,
+        "hook_question": false,
+        "caption_chars": 437,
+        "caption": "standard",
+        "question": true,
+        "hashtags": 3,
+        "sources": 1,
+        "topics": "mix",
+        "significance": 3,
+        "interest": 4,
+        "share": 4,
+        "seconds": 8.56
+      },
+      "media_id": "18176064397477222",
+      "permalink": "https://www.instagram.com/reel/DhlFTh_tzeF/",
+      "published_at": "2026-12-30T16:29:43.944315+00:00",
+      "story_id": "18135520336694772"
     }
   ]
 }
