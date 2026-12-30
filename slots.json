@@ -69,6 +69,15 @@
       "number": 10,
       "sentence": "New Polymarket accounts bet on a US military strike on Cuba hours before the action took place.",
       "permalink": "https://www.instagram.com/reel/DhkHhFPB9Yk/"
+    },
+    "2026-12-30-night": {
+      "at": "2026-12-30T20:30:51+00:00",
+      "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/52792380991",
+      "attempts": 0,
+      "status": "published",
+      "number": 13,
+      "sentence": "More than 500 manatees gather in the warmer waters of Florida’s Blue Spring state park during a cold snap, Guardian reports.",
+      "permalink": "https://www.instagram.com/p/Dhlg4ndj9W_/"
     }
   },
   "failures": [],
