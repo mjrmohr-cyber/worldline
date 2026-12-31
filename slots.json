@@ -105,6 +105,15 @@
       "number": 14,
       "sentence": "Legislation bans Chinese cars through at least 2042, following concerns about national security and jobs.",
       "permalink": "https://www.instagram.com/p/DhmsTvzD6xc/"
+    },
+    "2026-12-31-night": {
+      "at": "2026-12-31T20:32:05+00:00",
+      "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/52999877745",
+      "attempts": 0,
+      "status": "published",
+      "number": 17,
+      "sentence": "Oil prices jump as US President Donald Trump reportedly considers new military strikes on Iran.",
+      "permalink": "https://www.instagram.com/reel/DhoFq0FPAhl/"
     }
   },
   "failures": [],
