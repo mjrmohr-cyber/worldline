@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-31T17:18:59+00:00",
+  "updated": "2026-12-31T22:43:09+00:00",
   "insights": true,
   "posts": {
     "18100003511268406": {
@@ -23,7 +23,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 197.2
+        "age_h": 202.6
       },
       "compare": {
         "likes": 3,
@@ -73,7 +73,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 173.0
+        "age_h": 178.4
       },
       "compare": {
         "likes": 2,
@@ -123,7 +123,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 143.4
+        "age_h": 148.8
       },
       "compare": {
         "likes": 1,
@@ -161,7 +161,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 125.3
+        "age_h": 130.7
       },
       "compare": {
         "likes": 2,
@@ -211,7 +211,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 1,
-        "age_h": 100.9
+        "age_h": 106.3
       },
       "compare": {
         "likes": 2,
@@ -261,7 +261,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 81.8
+        "age_h": 87.2
       },
       "role": null,
       "features": null,
@@ -311,7 +311,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 71.3
+        "age_h": 76.7
       },
       "role": null,
       "features": null,
@@ -364,7 +364,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 56.4
+        "age_h": 61.8
       },
       "role": null,
       "features": null,
@@ -379,6 +379,17 @@
           "follows": 0,
           "profile_visits": 0,
           "age_h": 23.1
+        },
+        "72": {
+          "likes": 2,
+          "comments": 0,
+          "reach": 2,
+          "views": 2,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 0,
+          "age_h": 61.8
         }
       }
     },
@@ -408,7 +419,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 47.3
+        "age_h": 52.7
       },
       "at": {
         "24": {
@@ -466,7 +477,7 @@
         "saved": 0,
         "shares": 0,
         "ig_reels_avg_watch_time": 3618,
-        "age_h": 33.8
+        "age_h": 39.2
       },
       "at": {
         "24": {
@@ -524,7 +535,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 29.3
+        "age_h": 34.7
       },
       "at": {
         "24": {
@@ -582,7 +593,7 @@
         "saved": 0,
         "shares": 0,
         "ig_reels_avg_watch_time": 3912,
-        "age_h": 24.8
+        "age_h": 30.2
       },
       "at": {
         "24": {
@@ -640,7 +651,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 20.8
+        "age_h": 26.2
       },
       "at": {
         "24": {
@@ -652,7 +663,7 @@
           "shares": 0,
           "follows": 0,
           "profile_visits": 0,
-          "age_h": 20.8
+          "age_h": 26.2
         }
       }
     },
@@ -699,7 +710,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 9.8
+        "age_h": 15.2
       },
       "at": {}
     },
@@ -738,14 +749,14 @@
       "permalink": "https://www.instagram.com/reel/DhnLPYQP6Um/",
       "published_at": "2026-12-31T12:00:07.107876+00:00",
       "latest": {
-        "likes": 0,
+        "likes": 1,
         "comments": 0,
-        "reach": 2,
-        "views": 1,
+        "reach": 5,
+        "views": 4,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 3933,
-        "age_h": 5.3
+        "ig_reels_avg_watch_time": 5362,
+        "age_h": 10.7
       },
       "at": {}
     },
@@ -786,13 +797,59 @@
       "latest": {
         "likes": 0,
         "comments": 0,
-        "reach": 0,
-        "views": 0,
+        "reach": 2,
+        "views": 5,
         "saved": 0,
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 0.8
+        "age_h": 6.2
+      },
+      "at": {}
+    },
+    "17880026721676729": {
+      "slot": "2026-12-31-night",
+      "number": 17,
+      "hook": "Trump reportedly weighs new strikes on Iran",
+      "sentence": "Oil prices jump as US President Donald Trump reportedly considers new military strikes on Iran.",
+      "style": "reel",
+      "category": "Conflict",
+      "kind_of_story": "geopolitics",
+      "war": true,
+      "experiment": {
+        "name": "format",
+        "arm": "reel"
+      },
+      "role": "experiment",
+      "features": {
+        "format": "reel",
+        "topic": "geopolitics",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 7,
+        "hook_question": false,
+        "caption_chars": 402,
+        "caption": "standard",
+        "question": false,
+        "hashtags": 3,
+        "sources": 6,
+        "topics": "mix",
+        "significance": 5,
+        "interest": 4,
+        "share": 4,
+        "seconds": 10.9
+      },
+      "permalink": "https://www.instagram.com/reel/DhoFq0FPAhl/",
+      "published_at": "2026-12-31T20:30:57.715007+00:00",
+      "latest": {
+        "likes": 0,
+        "comments": 0,
+        "reach": 20,
+        "views": 23,
+        "saved": 0,
+        "shares": 0,
+        "ig_reels_avg_watch_time": 3122,
+        "age_h": 2.2
       },
       "at": {}
     }
@@ -811,14 +868,14 @@
     {
       "date": "2026-12-31",
       "followers": 3,
-      "views": 91
+      "views": 122
     }
   ],
   "report": {
     "lines": [
       "Followers: 3.",
       "Views: no comparison yet, as a full week of view counts is needed.",
-      "Widest reach this week: No. 012, An 11-year-old is Mongolia’s new spiritual leader (13 people, https://www.instagram.com/reel/DhlFTh_tzeF/). One post proves nothing."
+      "Widest reach this week: No. 017, Trump reportedly weighs new strikes on Iran (20 people, https://www.instagram.com/reel/DhoFq0FPAhl/). One post proves nothing."
     ]
   }
 }
