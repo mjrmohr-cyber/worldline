@@ -107,5 +107,99 @@
       "permalink": "https://www.instagram.com/p/DhmsTvzD6xc/"
     }
   },
-  "failures": []
+  "failures": [],
+  "pending": {
+    "container": "18104704538214128",
+    "caption": "Oil prices jump as US President Donald Trump reportedly considers new military strikes on Iran.\n\nUS media report that Trump is considering new attacks. Iran has warned that it is ready in the face of possible renewed US strikes.\n\nSources: BBC · DW · Euronews · France 24 · Guardian · Straits Times\nWritten by AI from the reporting above. Spot an error? Tell us in the comments.\n\n#Iran #OilPrices #Trump",
+    "meta": {
+      "date": "2026-12-31",
+      "slot": "2026-12-31-night",
+      "number": 17,
+      "sentence": "Oil prices jump as US President Donald Trump reportedly considers new military strikes on Iran.",
+      "category": "Conflict",
+      "outlets": [
+        "BBC",
+        "DW",
+        "Euronews",
+        "France 24",
+        "Guardian",
+        "Straits Times"
+      ],
+      "links": [
+        "https://www.bbc.co.uk/news/articles/c6zjjnpp0nmko?at_medium=RSS&at_campaign=rss",
+        "https://www.theguardian.com/business/2026/dec/31/oil-price-donald-trump-weighing-up-fresh-strikes-iran",
+        "https://www.straitstimes.com/world/middle-east/iran-says-new-us-attack-would-threaten-the-whole-region",
+        "https://www.euronews.com/2026/12/31/trump-reportedly-considering-fresh-wave-of-military-strikes-on-iran-us-media-say"
+      ],
+      "vector": {
+        "iran": 0.4098060864568786,
+        "reporte": 0.2648273748667763,
+        "trump": 0.2463878717025298,
+        "oil": 0.222112423643775,
+        "resumin": 0.21247600607293207,
+        "strike": 0.2066240685906023,
+        "warn": 0.18676437386725644,
+        "fresh": 0.15960728792845602,
+        "jump": 0.15486564558008162,
+        "discuss": 0.14916932101848135,
+        "major": 0.14669402005108398,
+        "price": 0.14220749294116808,
+        "militar": 0.13793320205920032,
+        "combat": 0.13341096436806407,
+        "loaded'": 0.125648300605654,
+        "weigh": 0.125648300605654,
+        "brent": 0.12491392271714624,
+        "preside": 0.12033735036818625,
+        "locked": 0.11754040153604471,
+        "saudi": 0.11581753065907775,
+        "return": 0.11516699815668695,
+        "ready": 0.10984767941665285,
+        "mull": 0.10494012526238625,
+        "dubai": 0.10494012526238625,
+        "donald": 0.10491752542699875,
+        "includi": 0.09825349350885695,
+        "operati": 0.09570703700324718,
+        "meeting": 0.09530948068071327,
+        "wave": 0.09380604648722939,
+        "securit": 0.09373376181824022,
+        "thursda": 0.092903504973714,
+        "met": 0.09286536053489439,
+        "crude": 0.08863016210706,
+        "media": 0.08454018468107007,
+        "conside": 0.08206417404506987,
+        "hormuz": 0.08124142934711726,
+        "officia": 0.07791503000327564,
+        "weighin": 0.0759990400251595,
+        "wednesd": 0.07515017672289893,
+        "paused": 0.07462486823520262
+      },
+      "hook": "Trump reportedly weighs new strikes on Iran",
+      "style": "reel",
+      "kind_of_story": "geopolitics",
+      "war": true,
+      "experiment": {
+        "name": "format",
+        "arm": "reel"
+      },
+      "role": "experiment",
+      "features": {
+        "format": "reel",
+        "topic": "geopolitics",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 7,
+        "hook_question": false,
+        "caption_chars": 402,
+        "caption": "standard",
+        "question": false,
+        "hashtags": 3,
+        "sources": 6,
+        "topics": "mix",
+        "significance": 5,
+        "interest": 4,
+        "share": 4,
+        "seconds": 10.9
+      }
+    }
+  }
 }
