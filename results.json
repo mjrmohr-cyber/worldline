@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-31T08:00:20+00:00",
+  "updated": "2026-12-31T17:18:59+00:00",
   "insights": true,
   "posts": {
     "18100003511268406": {
@@ -23,7 +23,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 187.9
+        "age_h": 197.2
       },
       "compare": {
         "likes": 3,
@@ -73,7 +73,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 163.7
+        "age_h": 173.0
       },
       "compare": {
         "likes": 2,
@@ -123,7 +123,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 134.1
+        "age_h": 143.4
       },
       "compare": {
         "likes": 1,
@@ -161,7 +161,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 116.0
+        "age_h": 125.3
       },
       "compare": {
         "likes": 2,
@@ -211,7 +211,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 1,
-        "age_h": 91.6
+        "age_h": 100.9
       },
       "compare": {
         "likes": 2,
@@ -261,7 +261,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 72.5
+        "age_h": 81.8
       },
       "role": null,
       "features": null,
@@ -311,7 +311,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 62.0
+        "age_h": 71.3
       },
       "role": null,
       "features": null,
@@ -336,7 +336,7 @@
           "shares": 0,
           "follows": 0,
           "profile_visits": 0,
-          "age_h": 62.0
+          "age_h": 71.3
         }
       }
     },
@@ -364,7 +364,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 47.1
+        "age_h": 56.4
       },
       "role": null,
       "features": null,
@@ -408,7 +408,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 38.0
+        "age_h": 47.3
       },
       "at": {
         "24": {
@@ -466,7 +466,7 @@
         "saved": 0,
         "shares": 0,
         "ig_reels_avg_watch_time": 3618,
-        "age_h": 24.5
+        "age_h": 33.8
       },
       "at": {
         "24": {
@@ -524,7 +524,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 20.0
+        "age_h": 29.3
       },
       "at": {
         "24": {
@@ -577,14 +577,25 @@
       "latest": {
         "likes": 1,
         "comments": 0,
-        "reach": 8,
-        "views": 11,
+        "reach": 13,
+        "views": 16,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 5105,
-        "age_h": 15.5
+        "ig_reels_avg_watch_time": 3912,
+        "age_h": 24.8
       },
-      "at": {}
+      "at": {
+        "24": {
+          "likes": 1,
+          "comments": 0,
+          "reach": 13,
+          "views": 16,
+          "saved": 0,
+          "shares": 0,
+          "ig_reels_avg_watch_time": 3912,
+          "age_h": 24.8
+        }
+      }
     },
     "17989902146904630": {
       "slot": "2026-12-30-night",
@@ -629,9 +640,21 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 11.5
+        "age_h": 20.8
       },
-      "at": {}
+      "at": {
+        "24": {
+          "likes": 1,
+          "comments": 0,
+          "reach": 2,
+          "views": 7,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 0,
+          "age_h": 20.8
+        }
+      }
     },
     "18424491691080847": {
       "slot": "2026-12-31-morning",
@@ -670,13 +693,106 @@
       "latest": {
         "likes": 0,
         "comments": 0,
+        "reach": 1,
+        "views": 4,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 9.8
+      },
+      "at": {}
+    },
+    "18123234413079608": {
+      "slot": "2026-12-31-midday",
+      "number": 15,
+      "hook": "Avalanche buries a village in Kashmir",
+      "sentence": "An avalanche buries a village in the Gurez area of Kashmir, killing dozens of people.",
+      "style": "reel",
+      "category": "Conflict",
+      "kind_of_story": "disaster",
+      "war": false,
+      "experiment": {
+        "name": "format",
+        "arm": "reel"
+      },
+      "role": "experiment",
+      "features": {
+        "format": "reel",
+        "topic": "disaster",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 6,
+        "hook_question": false,
+        "caption_chars": 417,
+        "caption": "standard",
+        "question": false,
+        "hashtags": 3,
+        "sources": 6,
+        "topics": "mix",
+        "significance": 4,
+        "interest": 4,
+        "share": 3,
+        "seconds": 10.62
+      },
+      "permalink": "https://www.instagram.com/reel/DhnLPYQP6Um/",
+      "published_at": "2026-12-31T12:00:07.107876+00:00",
+      "latest": {
+        "likes": 0,
+        "comments": 0,
+        "reach": 2,
+        "views": 1,
+        "saved": 0,
+        "shares": 0,
+        "ig_reels_avg_watch_time": 3933,
+        "age_h": 5.3
+      },
+      "at": {}
+    },
+    "17894680011476411": {
+      "slot": "2026-12-31-evening",
+      "number": 16,
+      "hook": "Wildcats breed in England for first time in a century or more",
+      "sentence": "Wildcats released in Somerset breed in England for the first time in a century or more.",
+      "style": "single",
+      "category": "Science",
+      "kind_of_story": "science",
+      "war": false,
+      "experiment": {
+        "name": "format",
+        "arm": "carousel"
+      },
+      "role": "best",
+      "features": {
+        "format": "single",
+        "topic": "science",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 12,
+        "hook_question": false,
+        "caption_chars": 399,
+        "caption": "standard",
+        "question": true,
+        "hashtags": 3,
+        "sources": 2,
+        "topics": "mix",
+        "significance": 2,
+        "interest": 5,
+        "share": 5,
+        "seconds": null
+      },
+      "permalink": "https://www.instagram.com/p/DhnqFnUmpgb/",
+      "published_at": "2026-12-31T16:29:07.083913+00:00",
+      "latest": {
+        "likes": 0,
+        "comments": 0,
         "reach": 0,
         "views": 0,
         "saved": 0,
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 0.5
+        "age_h": 0.8
       },
       "at": {}
     }
@@ -695,14 +811,14 @@
     {
       "date": "2026-12-31",
       "followers": 3,
-      "views": 81
+      "views": 91
     }
   ],
   "report": {
     "lines": [
       "Followers: 3.",
       "Views: no comparison yet, as a full week of view counts is needed.",
-      "Widest reach this week: No. 010, Hours before US struck Cuba, bets were placed (8 people, https://www.instagram.com/reel/DhkHhFPB9Yk/). One post proves nothing."
+      "Widest reach this week: No. 012, An 11-year-old is Mongolia’s new spiritual leader (13 people, https://www.instagram.com/reel/DhlFTh_tzeF/). One post proves nothing."
     ]
   }
 }
