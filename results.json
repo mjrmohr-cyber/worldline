@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-30T22:48:04+00:00",
+  "updated": "2026-12-31T08:00:20+00:00",
   "insights": true,
   "posts": {
     "18100003511268406": {
@@ -23,7 +23,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 178.7
+        "age_h": 187.9
       },
       "compare": {
         "likes": 3,
@@ -73,7 +73,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 154.5
+        "age_h": 163.7
       },
       "compare": {
         "likes": 2,
@@ -98,7 +98,7 @@
           "shares": 0,
           "follows": 0,
           "profile_visits": 0,
-          "age_h": 154.5
+          "age_h": 163.7
         }
       }
     },
@@ -123,7 +123,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 124.9
+        "age_h": 134.1
       },
       "compare": {
         "likes": 1,
@@ -161,7 +161,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 106.8
+        "age_h": 116.0
       },
       "compare": {
         "likes": 2,
@@ -211,7 +211,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 1,
-        "age_h": 82.4
+        "age_h": 91.6
       },
       "compare": {
         "likes": 2,
@@ -261,7 +261,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 63.3
+        "age_h": 72.5
       },
       "role": null,
       "features": null,
@@ -286,7 +286,7 @@
           "shares": 0,
           "follows": 0,
           "profile_visits": 0,
-          "age_h": 63.3
+          "age_h": 72.5
         }
       }
     },
@@ -311,7 +311,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 52.8
+        "age_h": 62.0
       },
       "role": null,
       "features": null,
@@ -326,6 +326,17 @@
           "follows": 0,
           "profile_visits": 0,
           "age_h": 28.8
+        },
+        "72": {
+          "likes": 1,
+          "comments": 0,
+          "reach": 2,
+          "views": 5,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 0,
+          "age_h": 62.0
         }
       }
     },
@@ -353,7 +364,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 37.9
+        "age_h": 47.1
       },
       "role": null,
       "features": null,
@@ -397,7 +408,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 28.8
+        "age_h": 38.0
       },
       "at": {
         "24": {
@@ -455,9 +466,20 @@
         "saved": 0,
         "shares": 0,
         "ig_reels_avg_watch_time": 3618,
-        "age_h": 15.3
+        "age_h": 24.5
       },
-      "at": {}
+      "at": {
+        "24": {
+          "likes": 1,
+          "comments": 0,
+          "reach": 8,
+          "views": 11,
+          "saved": 0,
+          "shares": 0,
+          "ig_reels_avg_watch_time": 3618,
+          "age_h": 24.5
+        }
+      }
     },
     "18217154095367521": {
       "slot": "2026-12-30-midday",
@@ -502,9 +524,21 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 10.8
+        "age_h": 20.0
       },
-      "at": {}
+      "at": {
+        "24": {
+          "likes": 1,
+          "comments": 0,
+          "reach": 2,
+          "views": 2,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 0,
+          "age_h": 20.0
+        }
+      }
     },
     "18176064397477222": {
       "slot": "2026-12-30-evening",
@@ -543,12 +577,12 @@
       "latest": {
         "likes": 1,
         "comments": 0,
-        "reach": 5,
-        "views": 7,
+        "reach": 8,
+        "views": 11,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 5721,
-        "age_h": 6.3
+        "ig_reels_avg_watch_time": 5105,
+        "age_h": 15.5
       },
       "at": {}
     },
@@ -595,7 +629,54 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 2.3
+        "age_h": 11.5
+      },
+      "at": {}
+    },
+    "18424491691080847": {
+      "slot": "2026-12-31-morning",
+      "number": 14,
+      "hook": "Ban on Chinese cars runs through at least 2042",
+      "sentence": "Legislation bans Chinese cars through at least 2042, following concerns about national security and jobs.",
+      "style": "single",
+      "category": "Economy",
+      "kind_of_story": "economy",
+      "war": false,
+      "experiment": {
+        "name": "format",
+        "arm": "carousel"
+      },
+      "role": "best",
+      "features": {
+        "format": "single",
+        "topic": "economy",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 9,
+        "hook_question": false,
+        "caption_chars": 507,
+        "caption": "standard",
+        "question": true,
+        "hashtags": 3,
+        "sources": 3,
+        "topics": "mix",
+        "significance": 4,
+        "interest": 4,
+        "share": 4,
+        "seconds": null
+      },
+      "permalink": "https://www.instagram.com/p/DhmsTvzD6xc/",
+      "published_at": "2026-12-31T07:29:16.772751+00:00",
+      "latest": {
+        "likes": 0,
+        "comments": 0,
+        "reach": 0,
+        "views": 0,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 0.5
       },
       "at": {}
     }
@@ -610,6 +691,11 @@
       "date": "2026-12-30",
       "followers": 3,
       "views": 77
+    },
+    {
+      "date": "2026-12-31",
+      "followers": 3,
+      "views": 81
     }
   ],
   "report": {
