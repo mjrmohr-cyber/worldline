@@ -78,6 +78,15 @@
       "number": 13,
       "sentence": "More than 500 manatees gather in the warmer waters of Florida’s Blue Spring state park during a cold snap, Guardian reports.",
       "permalink": "https://www.instagram.com/p/Dhlg4ndj9W_/"
+    },
+    "2026-12-31-morning": {
+      "at": "2026-12-31T07:29:53+00:00",
+      "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/52923152398",
+      "attempts": 0,
+      "status": "published",
+      "number": 14,
+      "sentence": "Legislation bans Chinese cars through at least 2042, following concerns about national security and jobs.",
+      "permalink": "https://www.instagram.com/p/DhmsTvzD6xc/"
     }
   },
   "failures": [],
