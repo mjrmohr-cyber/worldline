@@ -141,6 +141,13 @@
       "number": 18,
       "sentence": "A new United Kingdom law comes into effect, restricting the sale of tobacco to a generation of young people.",
       "permalink": "https://www.instagram.com/reel/DhpRHwFtU2H/"
+    },
+    "2027-01-01-night": {
+      "at": "2027-01-01T20:27:37+00:00",
+      "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/53166118969",
+      "attempts": 0,
+      "status": "skipped",
+      "why": "no story passed the checks"
     }
   },
   "failures": [],
