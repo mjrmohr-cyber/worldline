@@ -125,5 +125,99 @@
       "permalink": "https://www.instagram.com/reel/DhpRHwFtU2H/"
     }
   },
-  "failures": []
+  "failures": [],
+  "pending": {
+    "container": "18104915087214128",
+    "caption": "The United States raises tariffs on Canadian vehicles and auto parts in the trade war between the two countries.\n\nThe rate on the affected goods goes from 25% to 35%.\n\nHow should Canada respond to the higher US tariffs on its vehicles and auto parts?\n\nSources: BBC · DW · Guardian · Sky News · Straits Times\nWritten by AI from the reporting above. Spot an error? Tell us in the comments.\n\n#Canada #Tariffs #AutoIndustry",
+    "meta": {
+      "date": "2027-01-01",
+      "slot": "2027-01-01-midday",
+      "number": 19,
+      "sentence": "The United States raises tariffs on Canadian vehicles and auto parts in the trade war between the two countries.",
+      "category": "Economy",
+      "outlets": [
+        "BBC",
+        "DW",
+        "Guardian",
+        "Sky News",
+        "Straits Times"
+      ],
+      "links": [
+        "https://www.bbc.co.uk/news/articles/cxr556j571y1o?at_medium=RSS&at_campaign=rss",
+        "https://www.theguardian.com/world/2026/dec/31/trump-raises-tariffs-canadian-cars-auto-parts",
+        "https://news.sky.com/story/donald-trump-reignites-trade-war-by-raising-tariffs-on-canadian-cars-and-auto-parts-13629038",
+        "https://www.dw.com/en/us-raises-tariffs-on-canadian-vehicles-auto-parts/a-80329986?maca=en-rss-en-all-1573-rdf",
+        "https://www.straitstimes.com/world/united-states/us-raises-tariff-on-canadian-passenger-vehicles-to-35-from-25"
+      ],
+      "vector": {
+        "canad": 0.4094797458899893,
+        "tariff": 0.3496161771990069,
+        "trade": 0.32018281220389394,
+        "auto": 0.3139745819603616,
+        "canada": 0.2909211863231118,
+        "raise": 0.2553851405780049,
+        "war": 0.20051299790009097,
+        "trump": 0.17507723107592416,
+        "part": 0.1728900959836566,
+        "reignit": 0.13579031748497528,
+        "donald": 0.12810353443180092,
+        "cars": 0.12601392281608775,
+        "white": 0.12047133457891208,
+        "house": 0.10914974589505998,
+        "vehicle": 0.1032356691051723,
+        "carney": 0.09103691986691288,
+        "agreeme": 0.09057601593458807,
+        "intensi": 0.08773888000775905,
+        "preside": 0.08234404830436105,
+        "automot": 0.07923740272387352,
+        "escalat": 0.0763016866362736,
+        "north": 0.0763016866362736,
+        "china": 0.0763016866362736,
+        "raising": 0.07155289266571124,
+        "expert": 0.06700767765817986,
+        "raised": 0.06485886012766477,
+        "prime": 0.06460628757952933,
+        "erode": 0.06412547161237847,
+        "integra": 0.06412547161237847,
+        "supply": 0.06412547161237847,
+        "chain": 0.06412547161237847,
+        "america": 0.06259516243431619,
+        "mark": 0.05853475349282942,
+        "second-": 0.05576640184987848,
+        "ministe": 0.05534975526469643,
+        "competi": 0.05481673861196736,
+        "world": 0.05481673861196736,
+        "slammed": 0.05376787140076376,
+        "short": 0.052189357826072064,
+        "passeng": 0.052189357826072064
+      },
+      "hook": "US raises tariffs on Canadian vehicles and parts to 35%",
+      "style": "single",
+      "kind_of_story": "economy",
+      "war": false,
+      "experiment": {
+        "name": "format",
+        "arm": "carousel"
+      },
+      "role": "best",
+      "features": {
+        "format": "single",
+        "topic": "economy",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 10,
+        "hook_question": false,
+        "caption_chars": 419,
+        "caption": "standard",
+        "question": true,
+        "hashtags": 3,
+        "sources": 5,
+        "topics": "mix",
+        "significance": 4,
+        "interest": 4,
+        "share": 3,
+        "seconds": null
+      }
+    }
+  }
 }
