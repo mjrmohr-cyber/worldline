@@ -1,5 +1,5 @@
 {
-  "updated": "2027-01-01T08:31:28+00:00",
+  "updated": "2027-01-01T17:34:45+00:00",
   "insights": true,
   "posts": {
     "18100003511268406": {
@@ -23,7 +23,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 212.4
+        "age_h": 221.4
       },
       "compare": {
         "likes": 3,
@@ -73,7 +73,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 188.2
+        "age_h": 197.3
       },
       "compare": {
         "likes": 2,
@@ -123,7 +123,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 158.6
+        "age_h": 167.6
       },
       "compare": {
         "likes": 1,
@@ -148,7 +148,7 @@
           "shares": 0,
           "follows": 0,
           "profile_visits": 0,
-          "age_h": 158.6
+          "age_h": 167.6
         }
       }
     },
@@ -173,7 +173,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 140.5
+        "age_h": 149.6
       },
       "compare": {
         "likes": 2,
@@ -223,7 +223,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 1,
-        "age_h": 116.1
+        "age_h": 125.2
       },
       "compare": {
         "likes": 2,
@@ -273,7 +273,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 97.0
+        "age_h": 106.1
       },
       "role": null,
       "features": null,
@@ -323,7 +323,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 86.5
+        "age_h": 95.6
       },
       "role": null,
       "features": null,
@@ -376,7 +376,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 71.6
+        "age_h": 80.7
       },
       "role": null,
       "features": null,
@@ -431,7 +431,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 62.5
+        "age_h": 71.6
       },
       "at": {
         "24": {
@@ -454,7 +454,7 @@
           "shares": 0,
           "follows": 0,
           "profile_visits": 0,
-          "age_h": 62.5
+          "age_h": 71.6
         }
       }
     },
@@ -499,8 +499,8 @@
         "views": 11,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 3618,
-        "age_h": 49.0
+        "ig_reels_avg_watch_time": 3367,
+        "age_h": 58.1
       },
       "at": {
         "24": {
@@ -558,7 +558,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 44.5
+        "age_h": 53.6
       },
       "at": {
         "24": {
@@ -615,8 +615,8 @@
         "views": 16,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 3912,
-        "age_h": 40.0
+        "ig_reels_avg_watch_time": 3795,
+        "age_h": 49.1
       },
       "at": {
         "24": {
@@ -674,7 +674,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 36.0
+        "age_h": 45.1
       },
       "at": {
         "24": {
@@ -725,7 +725,7 @@
       "permalink": "https://www.instagram.com/p/DhmsTvzD6xc/",
       "published_at": "2026-12-31T07:29:16.772751+00:00",
       "latest": {
-        "likes": 0,
+        "likes": 1,
         "comments": 0,
         "reach": 1,
         "views": 4,
@@ -733,7 +733,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 25.0
+        "age_h": 34.1
       },
       "at": {
         "24": {
@@ -786,12 +786,12 @@
       "latest": {
         "likes": 1,
         "comments": 0,
-        "reach": 5,
-        "views": 5,
+        "reach": 90,
+        "views": 97,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 5362,
-        "age_h": 20.5
+        "ig_reels_avg_watch_time": 1227,
+        "age_h": 29.6
       },
       "at": {
         "24": {
@@ -841,7 +841,7 @@
       "permalink": "https://www.instagram.com/p/DhnqFnUmpgb/",
       "published_at": "2026-12-31T16:29:07.083913+00:00",
       "latest": {
-        "likes": 0,
+        "likes": 1,
         "comments": 0,
         "reach": 2,
         "views": 5,
@@ -849,9 +849,21 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 1,
-        "age_h": 16.0
+        "age_h": 25.1
       },
-      "at": {}
+      "at": {
+        "24": {
+          "likes": 1,
+          "comments": 0,
+          "reach": 2,
+          "views": 5,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 1,
+          "age_h": 25.1
+        }
+      }
     },
     "17880026721676729": {
       "slot": "2026-12-31-night",
@@ -888,16 +900,27 @@
       "permalink": "https://www.instagram.com/reel/DhoFq0FPAhl/",
       "published_at": "2026-12-31T20:30:57.715007+00:00",
       "latest": {
-        "likes": 0,
+        "likes": 1,
         "comments": 0,
-        "reach": 23,
-        "views": 24,
+        "reach": 26,
+        "views": 27,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 3099,
-        "age_h": 12.0
+        "ig_reels_avg_watch_time": 2754,
+        "age_h": 21.1
       },
-      "at": {}
+      "at": {
+        "24": {
+          "likes": 1,
+          "comments": 0,
+          "reach": 26,
+          "views": 27,
+          "saved": 0,
+          "shares": 0,
+          "ig_reels_avg_watch_time": 2754,
+          "age_h": 21.1
+        }
+      }
     },
     "17886180330546329": {
       "slot": "2027-01-01-morning",
@@ -934,14 +957,108 @@
       "permalink": "https://www.instagram.com/reel/DhpRHwFtU2H/",
       "published_at": "2027-01-01T07:29:35.971351+00:00",
       "latest": {
-        "likes": 0,
+        "likes": 1,
         "comments": 0,
-        "reach": 1,
-        "views": 3,
+        "reach": 10,
+        "views": 11,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 3284,
-        "age_h": 1.0
+        "ig_reels_avg_watch_time": 2041,
+        "age_h": 10.1
+      },
+      "at": {}
+    },
+    "18066670145542632": {
+      "slot": "2027-01-01-midday",
+      "number": 19,
+      "hook": "US raises tariffs on Canadian vehicles and parts to 35%",
+      "sentence": "The United States raises tariffs on Canadian vehicles and auto parts in the trade war between the two countries.",
+      "style": "single",
+      "category": "Economy",
+      "kind_of_story": "economy",
+      "war": false,
+      "experiment": {
+        "name": "format",
+        "arm": "carousel"
+      },
+      "role": "best",
+      "features": {
+        "format": "single",
+        "topic": "economy",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 10,
+        "hook_question": false,
+        "caption_chars": 419,
+        "caption": "standard",
+        "question": true,
+        "hashtags": 3,
+        "sources": 5,
+        "topics": "mix",
+        "significance": 4,
+        "interest": 4,
+        "share": 3,
+        "seconds": null
+      },
+      "permalink": "https://www.instagram.com/p/Dhpv_L1jrAU/",
+      "published_at": "2027-01-01T11:59:02.988483+00:00",
+      "latest": {
+        "likes": 1,
+        "comments": 0,
+        "reach": 1,
+        "views": 1,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 5.6
+      },
+      "at": {}
+    },
+    "18075419888792650": {
+      "slot": "2027-01-01-evening",
+      "number": 20,
+      "hook": "China’s draft AI law targets systems escaping human control",
+      "sentence": "China proposes a draft artificial intelligence law that aims to prevent extreme risks from AI systems.",
+      "style": "single",
+      "category": "Tech",
+      "kind_of_story": "tech",
+      "war": false,
+      "experiment": {
+        "name": "format",
+        "arm": "carousel"
+      },
+      "role": "best",
+      "features": {
+        "format": "single",
+        "topic": "tech",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 9,
+        "hook_question": false,
+        "caption_chars": 438,
+        "caption": "standard",
+        "question": true,
+        "hashtags": 3,
+        "sources": 2,
+        "topics": "mix",
+        "significance": 4,
+        "interest": 4,
+        "share": 3,
+        "seconds": null
+      },
+      "permalink": "https://www.instagram.com/p/DhqO2lSICoO/",
+      "published_at": "2027-01-01T16:28:45.210704+00:00",
+      "latest": {
+        "likes": 1,
+        "comments": 0,
+        "reach": 1,
+        "views": 2,
+        "saved": 0,
+        "shares": 0,
+        "follows": 0,
+        "profile_visits": 0,
+        "age_h": 1.1
       },
       "at": {}
     }
@@ -965,14 +1082,14 @@
     {
       "date": "2027-01-01",
       "followers": 3,
-      "views": 127
+      "views": 233
     }
   ],
   "report": {
     "lines": [
       "Followers: 3.",
       "Views: no comparison yet, as a full week of view counts is needed.",
-      "Widest reach this week: No. 017, Trump reportedly weighs new strikes on Iran (23 people, https://www.instagram.com/reel/DhoFq0FPAhl/). One post proves nothing."
+      "Widest reach this week: No. 015, Avalanche buries a village in Kashmir (90 people, https://www.instagram.com/reel/DhnLPYQP6Um/). One post proves nothing."
     ]
   }
 }
