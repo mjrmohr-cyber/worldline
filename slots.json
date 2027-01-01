@@ -114,6 +114,15 @@
       "number": 17,
       "sentence": "Oil prices jump as US President Donald Trump reportedly considers new military strikes on Iran.",
       "permalink": "https://www.instagram.com/reel/DhoFq0FPAhl/"
+    },
+    "2027-01-01-morning": {
+      "at": "2027-01-01T07:31:20+00:00",
+      "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/53077671876",
+      "attempts": 0,
+      "status": "published",
+      "number": 18,
+      "sentence": "A new United Kingdom law comes into effect, restricting the sale of tobacco to a generation of young people.",
+      "permalink": "https://www.instagram.com/reel/DhpRHwFtU2H/"
     }
   },
   "failures": [],
