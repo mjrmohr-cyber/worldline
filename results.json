@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-31T22:43:09+00:00",
+  "updated": "2027-01-01T08:31:28+00:00",
   "insights": true,
   "posts": {
     "18100003511268406": {
@@ -23,7 +23,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 202.6
+        "age_h": 212.4
       },
       "compare": {
         "likes": 3,
@@ -73,7 +73,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 178.4
+        "age_h": 188.2
       },
       "compare": {
         "likes": 2,
@@ -123,7 +123,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 148.8
+        "age_h": 158.6
       },
       "compare": {
         "likes": 1,
@@ -138,7 +138,19 @@
       },
       "role": null,
       "features": null,
-      "at": {}
+      "at": {
+        "168": {
+          "likes": 1,
+          "comments": 0,
+          "reach": 2,
+          "views": 4,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 0,
+          "age_h": 158.6
+        }
+      }
     },
     "17919182403287396": {
       "slot": null,
@@ -161,7 +173,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 130.7
+        "age_h": 140.5
       },
       "compare": {
         "likes": 2,
@@ -211,7 +223,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 1,
-        "age_h": 106.3
+        "age_h": 116.1
       },
       "compare": {
         "likes": 2,
@@ -261,7 +273,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 87.2
+        "age_h": 97.0
       },
       "role": null,
       "features": null,
@@ -311,7 +323,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 76.7
+        "age_h": 86.5
       },
       "role": null,
       "features": null,
@@ -364,7 +376,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 61.8
+        "age_h": 71.6
       },
       "role": null,
       "features": null,
@@ -389,7 +401,7 @@
           "shares": 0,
           "follows": 0,
           "profile_visits": 0,
-          "age_h": 61.8
+          "age_h": 71.6
         }
       }
     },
@@ -419,7 +431,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 52.7
+        "age_h": 62.5
       },
       "at": {
         "24": {
@@ -432,6 +444,17 @@
           "follows": 0,
           "profile_visits": 0,
           "age_h": 23.1
+        },
+        "72": {
+          "likes": 2,
+          "comments": 0,
+          "reach": 2,
+          "views": 9,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 0,
+          "age_h": 62.5
         }
       }
     },
@@ -477,7 +500,7 @@
         "saved": 0,
         "shares": 0,
         "ig_reels_avg_watch_time": 3618,
-        "age_h": 39.2
+        "age_h": 49.0
       },
       "at": {
         "24": {
@@ -535,7 +558,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 34.7
+        "age_h": 44.5
       },
       "at": {
         "24": {
@@ -593,7 +616,7 @@
         "saved": 0,
         "shares": 0,
         "ig_reels_avg_watch_time": 3912,
-        "age_h": 30.2
+        "age_h": 40.0
       },
       "at": {
         "24": {
@@ -651,7 +674,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 26.2
+        "age_h": 36.0
       },
       "at": {
         "24": {
@@ -710,9 +733,21 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 15.2
+        "age_h": 25.0
       },
-      "at": {}
+      "at": {
+        "24": {
+          "likes": 0,
+          "comments": 0,
+          "reach": 1,
+          "views": 4,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 0,
+          "age_h": 25.0
+        }
+      }
     },
     "18123234413079608": {
       "slot": "2026-12-31-midday",
@@ -752,13 +787,24 @@
         "likes": 1,
         "comments": 0,
         "reach": 5,
-        "views": 4,
+        "views": 5,
         "saved": 0,
         "shares": 0,
         "ig_reels_avg_watch_time": 5362,
-        "age_h": 10.7
+        "age_h": 20.5
       },
-      "at": {}
+      "at": {
+        "24": {
+          "likes": 1,
+          "comments": 0,
+          "reach": 5,
+          "views": 5,
+          "saved": 0,
+          "shares": 0,
+          "ig_reels_avg_watch_time": 5362,
+          "age_h": 20.5
+        }
+      }
     },
     "17894680011476411": {
       "slot": "2026-12-31-evening",
@@ -802,8 +848,8 @@
         "saved": 0,
         "shares": 0,
         "follows": 0,
-        "profile_visits": 0,
-        "age_h": 6.2
+        "profile_visits": 1,
+        "age_h": 16.0
       },
       "at": {}
     },
@@ -844,12 +890,58 @@
       "latest": {
         "likes": 0,
         "comments": 0,
-        "reach": 20,
-        "views": 23,
+        "reach": 23,
+        "views": 24,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 3122,
-        "age_h": 2.2
+        "ig_reels_avg_watch_time": 3099,
+        "age_h": 12.0
+      },
+      "at": {}
+    },
+    "17886180330546329": {
+      "slot": "2027-01-01-morning",
+      "number": 18,
+      "hook": "UK bars cigarette sales to some for life",
+      "sentence": "A new United Kingdom law comes into effect, restricting the sale of tobacco to a generation of young people.",
+      "style": "reel",
+      "category": "Health",
+      "kind_of_story": "health",
+      "war": false,
+      "experiment": {
+        "name": "format",
+        "arm": "reel"
+      },
+      "role": "experiment",
+      "features": {
+        "format": "reel",
+        "topic": "health",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 8,
+        "hook_question": false,
+        "caption_chars": 509,
+        "caption": "standard",
+        "question": true,
+        "hashtags": 3,
+        "sources": 3,
+        "topics": "mix",
+        "significance": 4,
+        "interest": 5,
+        "share": 5,
+        "seconds": 8.0
+      },
+      "permalink": "https://www.instagram.com/reel/DhpRHwFtU2H/",
+      "published_at": "2027-01-01T07:29:35.971351+00:00",
+      "latest": {
+        "likes": 0,
+        "comments": 0,
+        "reach": 1,
+        "views": 3,
+        "saved": 0,
+        "shares": 0,
+        "ig_reels_avg_watch_time": 3284,
+        "age_h": 1.0
       },
       "at": {}
     }
@@ -869,13 +961,18 @@
       "date": "2026-12-31",
       "followers": 3,
       "views": 122
+    },
+    {
+      "date": "2027-01-01",
+      "followers": 3,
+      "views": 127
     }
   ],
   "report": {
     "lines": [
       "Followers: 3.",
       "Views: no comparison yet, as a full week of view counts is needed.",
-      "Widest reach this week: No. 017, Trump reportedly weighs new strikes on Iran (20 people, https://www.instagram.com/reel/DhoFq0FPAhl/). One post proves nothing."
+      "Widest reach this week: No. 017, Trump reportedly weighs new strikes on Iran (23 people, https://www.instagram.com/reel/DhoFq0FPAhl/). One post proves nothing."
     ]
   }
 }
