@@ -116,5 +116,95 @@
       "permalink": "https://www.instagram.com/reel/DhoFq0FPAhl/"
     }
   },
-  "failures": []
+  "failures": [],
+  "pending": {
+    "container": "18104859023214128",
+    "caption": "A new United Kingdom law comes into effect, restricting the sale of tobacco to a generation of young people.\n\nThe ban began on Friday. For the young people it affects, the bar on selling them cigarettes is lifelong. The law also covers herbal smoking products and cigarette papers.\n\nShould the sale of tobacco be barred for life to a whole generation?\n\nSources: BBC · Guardian · Straits Times\nWritten by AI from the reporting above. Spot an error? Tell us in the comments.\n\n#UnitedKingdom #TobaccoBan #Smoking",
+    "meta": {
+      "date": "2027-01-01",
+      "slot": "2027-01-01-morning",
+      "number": 18,
+      "sentence": "A new United Kingdom law comes into effect, restricting the sale of tobacco to a generation of young people.",
+      "category": "Health",
+      "outlets": [
+        "BBC",
+        "Guardian",
+        "Straits Times"
+      ],
+      "links": [
+        "https://www.theguardian.com/society/2027/jan/01/uk-new-smoking-tobacco-ban-sales-anyone-born-after-2008",
+        "https://www.straitstimes.com/world/europe/law-creating-smoke-free-generation-enters-force-in-britain",
+        "https://www.bbc.co.uk/news/articles/cvy0ee88rwpxo?at_medium=RSS&at_campaign=rss"
+      ],
+      "vector": {
+        "cigaret": 0.2893266392207695,
+        "tobacco": 0.2787130457645394,
+        "generat": 0.2697751074929615,
+        "smoking": 0.2677670827118886,
+        "smoke-f": 0.2259320779130207,
+        "anyone": 0.2233611374037723,
+        "product": 0.21334328154560042,
+        "law": 0.2026307195267365,
+        "lifelon": 0.19459752847015183,
+        "ban": 0.1818919291589057,
+        "create": 0.17106800555891494,
+        "britain": 0.16445882256862174,
+        "friday": 0.16193510557826626,
+        "sale": 0.1600074611592003,
+        "under-": 0.15700006068404282,
+        "creatin": 0.14539927411838535,
+        "herbal": 0.1427866342038884,
+        "enter": 0.13749892093649985,
+        "aims": 0.13578968188805893,
+        "paper": 0.13343912478908188,
+        "born": 0.12145250995253173,
+        "health": 0.11666584396536069,
+        "start": 0.116023524165127,
+        "force": 0.11295818246926616,
+        "bars": 0.10036930902215936,
+        "rolling": 0.10036930902215936,
+        "2008.": 0.094125268323365,
+        "onward": 0.09272676497746693,
+        "legally": 0.09272676497746693,
+        "non-smo": 0.09272676497746693,
+        "bans": 0.08617418628167571,
+        "landmar": 0.08053280379463536,
+        "never": 0.07933625585838483,
+        "sold": 0.07933625585838483,
+        "april": 0.07258172175294608,
+        "turn": 0.06852536241223667,
+        "january": 0.05596639612574248,
+        "politi": 0.05559189974981181,
+        "designe": 0.05559189974981181,
+        "permane": 0.05559189974981181
+      },
+      "hook": "UK bars cigarette sales to some for life",
+      "style": "reel",
+      "kind_of_story": "health",
+      "war": false,
+      "experiment": {
+        "name": "format",
+        "arm": "reel"
+      },
+      "role": "experiment",
+      "features": {
+        "format": "reel",
+        "topic": "health",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 8,
+        "hook_question": false,
+        "caption_chars": 509,
+        "caption": "standard",
+        "question": true,
+        "hashtags": 3,
+        "sources": 3,
+        "topics": "mix",
+        "significance": 4,
+        "interest": 5,
+        "share": 5,
+        "seconds": 8.0
+      }
+    }
+  }
 }
