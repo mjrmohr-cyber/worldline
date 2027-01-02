@@ -1,5 +1,5 @@
 {
-  "updated": "2027-01-02T12:22:15+00:00",
+  "updated": "2027-01-02T18:58:45+00:00",
   "insights": true,
   "posts": {
     "18100003511268406": {
@@ -73,7 +73,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 216.1
+        "age_h": 222.7
       },
       "compare": {
         "likes": 2,
@@ -123,7 +123,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 186.4
+        "age_h": 193.0
       },
       "compare": {
         "likes": 1,
@@ -173,7 +173,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 168.4
+        "age_h": 175.0
       },
       "compare": {
         "likes": 2,
@@ -234,7 +234,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 1,
-        "age_h": 144.0
+        "age_h": 150.6
       },
       "compare": {
         "likes": 2,
@@ -260,6 +260,17 @@
           "follows": 0,
           "profile_visits": 1,
           "age_h": 67.6
+        },
+        "168": {
+          "likes": 2,
+          "comments": 0,
+          "reach": 2,
+          "views": 4,
+          "saved": 0,
+          "shares": 0,
+          "follows": 0,
+          "profile_visits": 1,
+          "age_h": 150.6
         }
       }
     },
@@ -284,7 +295,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 124.9
+        "age_h": 131.5
       },
       "role": null,
       "features": null,
@@ -334,7 +345,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 114.4
+        "age_h": 121.0
       },
       "role": null,
       "features": null,
@@ -387,7 +398,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 99.5
+        "age_h": 106.1
       },
       "role": null,
       "features": null,
@@ -442,7 +453,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 90.4
+        "age_h": 97.0
       },
       "at": {
         "24": {
@@ -511,7 +522,7 @@
         "saved": 0,
         "shares": 0,
         "ig_reels_avg_watch_time": 3367,
-        "age_h": 76.9
+        "age_h": 83.5
       },
       "at": {
         "24": {
@@ -579,7 +590,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 72.4
+        "age_h": 79.0
       },
       "at": {
         "24": {
@@ -647,8 +658,8 @@
         "views": 16,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 3795,
-        "age_h": 67.9
+        "ig_reels_avg_watch_time": 3575,
+        "age_h": 74.5
       },
       "at": {
         "24": {
@@ -668,8 +679,8 @@
           "views": 16,
           "saved": 0,
           "shares": 0,
-          "ig_reels_avg_watch_time": 3795,
-          "age_h": 67.9
+          "ig_reels_avg_watch_time": 3575,
+          "age_h": 74.5
         }
       }
     },
@@ -716,7 +727,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 63.9
+        "age_h": 70.5
       },
       "at": {
         "24": {
@@ -739,7 +750,7 @@
           "shares": 0,
           "follows": 0,
           "profile_visits": 0,
-          "age_h": 63.9
+          "age_h": 70.5
         }
       }
     },
@@ -786,7 +797,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 52.9
+        "age_h": 59.5
       },
       "at": {
         "24": {
@@ -843,8 +854,8 @@
         "views": 97,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 1227,
-        "age_h": 48.4
+        "ig_reels_avg_watch_time": 1233,
+        "age_h": 55.0
       },
       "at": {
         "24": {
@@ -902,7 +913,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 1,
-        "age_h": 43.9
+        "age_h": 50.5
       },
       "at": {
         "24": {
@@ -959,8 +970,8 @@
         "views": 28,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 2695,
-        "age_h": 39.9
+        "ig_reels_avg_watch_time": 2659,
+        "age_h": 46.5
       },
       "at": {
         "24": {
@@ -1016,8 +1027,8 @@
         "views": 14,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 2161,
-        "age_h": 28.9
+        "ig_reels_avg_watch_time": 2126,
+        "age_h": 35.5
       },
       "at": {
         "24": {
@@ -1075,7 +1086,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 24.4
+        "age_h": 31.0
       },
       "at": {
         "24": {
@@ -1134,7 +1145,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 19.9
+        "age_h": 26.5
       },
       "at": {
         "24": {
@@ -1146,7 +1157,7 @@
           "shares": 0,
           "follows": 0,
           "profile_visits": 0,
-          "age_h": 19.9
+          "age_h": 26.5
         }
       }
     },
@@ -1193,7 +1204,7 @@
         "shares": 0,
         "follows": 0,
         "profile_visits": 0,
-        "age_h": 4.9
+        "age_h": 11.5
       },
       "at": {}
     },
@@ -1232,14 +1243,60 @@
       "permalink": "https://www.instagram.com/reel/DhsU2zxAE94/",
       "published_at": "2027-01-02T12:00:17.219792+00:00",
       "latest": {
-        "likes": 0,
+        "likes": 1,
         "comments": 0,
-        "reach": 0,
-        "views": 0,
+        "reach": 16,
+        "views": 19,
         "saved": 0,
         "shares": 0,
-        "ig_reels_avg_watch_time": 0,
-        "age_h": 0.4
+        "ig_reels_avg_watch_time": 2837,
+        "age_h": 7.0
+      },
+      "at": {}
+    },
+    "17963036625279702": {
+      "slot": "2027-01-02-evening",
+      "number": 23,
+      "hook": "Deadly strikes hit 10 provinces in Iraq",
+      "sentence": "Deadly strikes attributed to the United States and Israel hit Iraq, reaching 10 provinces and a religious site in Karbala.",
+      "style": "reel",
+      "category": "Conflict",
+      "kind_of_story": "conflict",
+      "war": true,
+      "experiment": {
+        "name": "format",
+        "arm": "reel"
+      },
+      "role": "experiment",
+      "features": {
+        "format": "reel",
+        "topic": "conflict",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 7,
+        "hook_question": false,
+        "caption_chars": 458,
+        "caption": "standard",
+        "question": false,
+        "hashtags": 3,
+        "sources": 4,
+        "topics": "mix",
+        "significance": 4,
+        "interest": 4,
+        "share": 3,
+        "seconds": 9.4
+      },
+      "permalink": "https://www.instagram.com/reel/Dhsz1Xiugqc/",
+      "published_at": "2027-01-02T16:30:49.504438+00:00",
+      "latest": {
+        "likes": 1,
+        "comments": 0,
+        "reach": 24,
+        "views": 26,
+        "saved": 0,
+        "shares": 0,
+        "ig_reels_avg_watch_time": 1157,
+        "age_h": 2.5
       },
       "at": {}
     }
@@ -1268,7 +1325,7 @@
     {
       "date": "2027-01-02",
       "followers": 3,
-      "views": 238
+      "views": 283
     }
   ],
   "report": {
