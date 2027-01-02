@@ -175,6 +175,15 @@
       "number": 21,
       "sentence": "President Donald Trump says Iran’s Supreme Leader, Mojtaba Khamenei, was targeted in new strikes on Iran.",
       "permalink": "https://www.instagram.com/p/Dhr19ehjaL3/"
+    },
+    "2027-01-02-night": {
+      "at": "2027-01-02T20:30:10+00:00",
+      "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/53325223227",
+      "attempts": 0,
+      "status": "published",
+      "number": 24,
+      "sentence": "DW reports that US President Donald Trump lets a bill on chip exports to China become law without his signature.",
+      "permalink": "https://www.instagram.com/p/DhtPNtTF9_i/"
     }
   },
   "failures": [],
