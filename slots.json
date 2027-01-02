@@ -149,6 +149,15 @@
       "status": "skipped",
       "why": "no story passed the checks"
     },
+    "2027-01-02-midday": {
+      "at": "2027-01-02T12:02:04+00:00",
+      "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/53266474056",
+      "attempts": 0,
+      "status": "published",
+      "number": 22,
+      "sentence": "Powerful storms in California force the postponement of the Rose Bowl game and the Rose Parade.",
+      "permalink": "https://www.instagram.com/reel/DhsU2zxAE94/"
+    },
     "2027-01-02-morning": {
       "at": "2027-01-02T07:30:21+00:00",
       "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/53264946814",
