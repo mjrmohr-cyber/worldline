@@ -148,6 +148,15 @@
       "attempts": 0,
       "status": "skipped",
       "why": "no story passed the checks"
+    },
+    "2027-01-02-morning": {
+      "at": "2027-01-02T07:30:21+00:00",
+      "run_url": "https://github.com/mjrmohr-cyber/worldline/actions/runs/53264946814",
+      "attempts": 0,
+      "status": "published",
+      "number": 21,
+      "sentence": "President Donald Trump says Iran’s Supreme Leader, Mojtaba Khamenei, was targeted in new strikes on Iran.",
+      "permalink": "https://www.instagram.com/p/Dhr19ehjaL3/"
     }
   },
   "failures": [],
