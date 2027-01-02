@@ -177,5 +177,71 @@
       "permalink": "https://www.instagram.com/p/Dhr19ehjaL3/"
     }
   },
-  "failures": []
+  "failures": [],
+  "pending": {
+    "container": "18105350429214128",
+    "caption": "DW reports that US President Donald Trump lets a bill on chip exports to China become law without his signature.\n\nThe initiative was bipartisan and is intended to control US chip exports. Trump had criticized its export curbs aimed at China.\n\nShould the US restrict chip exports to China?\n\nSource: DW\nWritten by AI from the reporting above. Spot an error? Tell us in the comments.\n\n#ChipExports #China #USPolitics",
+    "meta": {
+      "date": "2027-01-02",
+      "slot": "2027-01-02-night",
+      "number": 24,
+      "sentence": "DW reports that US President Donald Trump lets a bill on chip exports to China become law without his signature.",
+      "category": "Politics",
+      "outlets": [
+        "DW"
+      ],
+      "links": [
+        "https://www.dw.com/en/trump-lets-chip-export-bill-become-law-without-his-signature/a-80335341?maca=en-rss-en-all-1573-rdf"
+      ],
+      "vector": {
+        "chip": 0.34846922284698206,
+        "export": 0.31899720581128915,
+        "become": 0.29708288772129937,
+        "law": 0.29708288772129937,
+        "lets": 0.2811427748522974,
+        "signatu": 0.2811427748522974,
+        "china": 0.2568912991033717,
+        "bill": 0.23968460322757296,
+        "without": 0.2263380530189121,
+        "despite": 0.2263380530189121,
+        "aimed": 0.16604745179879749,
+        "allowed": 0.16604745179879749,
+        "biparti": 0.16604745179879749,
+        "initiat": 0.16604745179879749,
+        "critici": 0.1517241395508301,
+        "donald": 0.1434217097694633,
+        "curb": 0.13367890022653509,
+        "control": 0.12723827553337733,
+        "trump": 0.12449618912511669,
+        "preside": 0.11346958933390842
+      },
+      "hook": "China-focused chip export curbs become US law without Trump’s signature",
+      "style": "single",
+      "kind_of_story": "tech",
+      "war": false,
+      "experiment": {
+        "name": "format",
+        "arm": "carousel"
+      },
+      "role": "best",
+      "features": {
+        "format": "single",
+        "topic": "tech",
+        "cover": "colour",
+        "hook_style": "plain",
+        "hook_words": 10,
+        "hook_question": false,
+        "caption_chars": 413,
+        "caption": "standard",
+        "question": true,
+        "hashtags": 3,
+        "sources": 1,
+        "topics": "mix",
+        "significance": 4,
+        "interest": 3,
+        "share": 2,
+        "seconds": null
+      }
+    }
+  }
 }
